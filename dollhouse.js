@@ -16,8 +16,8 @@ const DEFAULT_LISTING = {
     [15, 15, 15, 455, "ext", [[290, 410, "window"]]],
     [15, 455, 110, 455, "ext", []],
     [110, 455, 110, 805, "ext", [[495, 575, "door"]]],
-    [15, 255, 360, 255, "int", []],
-    [360, 255, 360, 445, "int", [[320, 400, "door"]]],
+    [15, 285, 440, 285, "int", []],
+    [440, 285, 440, 450, "int", [[350, 425, "door"]]],   // cabine agrandie, couloir plus étroit
     [110, 585, 325, 585, "int", [[195, 305, "door"]]],
     [325, 585, 325, 660, "int", []],
     [110, 660, 325, 660, "int", []],
@@ -30,9 +30,9 @@ const DEFAULT_LISTING = {
   ],
   tiles: [[110, 585, 325, 660], [110, 660, 480, 805], [480, 640, 640, 805]],
   rooms: [
-    { name: "Séjour & cuisine", scene: "sejour", rects: [[360, 15, 1115, 315], [15, 15, 360, 255], [360, 315, 555, 445]], label: [700, 170] },
+    { name: "Séjour & cuisine", scene: "sejour", rects: [[440, 15, 1115, 315], [15, 15, 440, 285], [440, 315, 555, 445]], label: [700, 170] },
     { name: "Entrée", scene: "entree", rects: [[110, 445, 640, 585], [325, 585, 640, 640], [555, 315, 640, 445]], label: [470, 520] },
-    { name: "Cabine montagne", scene: "cabine", rects: [[15, 255, 360, 445]], label: [190, 350] },
+    { name: "Cabine montagne", scene: "cabine", rects: [[15, 285, 440, 445]], label: [300, 365] },
     { name: "Chambre 1", scene: null, rects: [[640, 315, 1115, 537]], label: [880, 430] },
     { name: "Chambre parentale", scene: "chambre", rects: [[640, 537, 1115, 805]], label: [880, 650] },
     { name: "Salle de bain", scene: "sdb", rects: [[110, 660, 480, 805]], label: [300, 735] },
@@ -43,11 +43,11 @@ const DEFAULT_LISTING = {
   balcony: { rect: [1137, 15, 1430, 480], parapet: 1.0 },
   panels: [[560, 15, 1110, 15, 1], [15, 30, 15, 255, 1]],   // lambris bois : segment de mur + côté (1 = vers l'intérieur)
   furniture: [
-    ["kitchen", 15, 15, 105, 255, 105, 205, 350, 255],
+    ["kitchen", 15, 15, 105, 285, 105, 230, 430, 285],
     ["table", 270, 70, 490, 140], ["sofa", 740, 25, 1005, 100, 0], ["rug", 760, 110, 1000, 250],
     ["coffeeTable", 870, 165, 48], ["armchair", 710, 245, 40], ["armchair", 1000, 235, -40],
     ["sideboard", 1040, 300, 1100, 312],
-    ["bunk", 30, 268, 170, 436], ["closet", 130, 450, 360, 497], ["skiBench", 597, 328, 636, 437],
+    ["rotated", 90, 145, 365, ["bunk", 95, 255, 195, 475]], ["closet", 130, 450, 440, 497], ["skiBench", 597, 328, 636, 437],
     ["bed", 780, 320, 970, 468, 0], ["bed", 780, 543, 970, 692, 0], ["closet", 650, 745, 790, 800],
     ["nightstand", 745, 322], ["nightstand", 985, 322], ["nightstand", 745, 545], ["nightstand", 985, 545],
     ["bath", 135, 672, 285, 800], ["model", "toilet", 305, 775, 180, .42], ["vanity", 330, 660, 460, 690],

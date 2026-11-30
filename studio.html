@@ -256,6 +256,7 @@ function exampleProject() {
     const [k, ...a] = f;
     if (k === "model") { const [name, x, y, rot, w, elev] = a; const t = Object.keys(CAT).find(c => CAT[c].model === name); if (t) p.items.push({ id: uid(), type: t, x, y, rot: rot || 0, w, elev: elev || CAT[t].elev || 0 }); else p.items.push({ id: uid(), type: "raw", raw: f, bbox: [x - 15, y - 15, x + 15, y + 15] }); }
     else if (k === "kitchen") { const xs = [a[0], a[2], a[4], a[6]], ys = [a[1], a[3], a[5], a[7]]; p.items.push({ id: uid(), type: "raw", raw: f, bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], label: "Cuisine" }); }
+    else if (k === "rotated" && CAT[a[3][0]] && CAT[a[3][0]].kind === "rect") { const [rot, cx, cy, [t, x1, y1, x2, y2]] = a; p.items.push({ id: uid(), type: t, x: cx, y: cy, w: (x2 - x1) * L.pxToM, d: (y2 - y1) * L.pxToM, rot }); }
     else if (CAT[k] && CAT[k].kind === "rect") { const [x1, y1, x2, y2] = a; p.items.push({ id: uid(), type: k, x: (x1 + x2) / 2, y: (y1 + y2) / 2, w: (x2 - x1) * L.pxToM, d: (y2 - y1) * L.pxToM, rot: 0 }); }
     else if (k === "coffeeTable") p.items.push({ id: uid(), type: k, x: a[0], y: a[1], w: a[2] * 2 * L.pxToM, d: a[2] * 2 * L.pxToM, rot: 0 });
     else if (k === "nightstand") p.items.push({ id: uid(), type: k, x: a[0], y: a[1] + .2 / L.pxToM, w: .4, d: .35, rot: 0 });
