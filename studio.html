@@ -20,6 +20,10 @@ body { background: var(--ink); color: var(--snow); font-family: var(--f-body); f
 button, input, select, textarea { font: inherit; color: inherit; }
 .app { height: 100%; display: grid; grid-template-rows: auto 1fr; padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
 
+.live { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 99px; font-size: 12px; color: var(--mute); white-space: nowrap; }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--mute); }
+.live.on i { background: #5fd38d; box-shadow: 0 0 0 3px rgba(95,211,141,.18); }
+.live.flash { color: var(--snow); border-color: var(--ice); }
 header { display: flex; align-items: center; gap: 12px; padding: 10px max(16px, env(safe-area-inset-left, 0px)); border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
 .brand { font-family: var(--f-display); font-weight: 600; font-size: 15px; letter-spacing: .01em; display: flex; align-items: center; gap: 8px; }
 .brand svg { width: 20px; height: 20px; color: var(--ice); }
@@ -119,6 +123,7 @@ dialog textarea { height: 300px; font: 12px var(--f-mono); }
     <button type="button" data-view="v3d" aria-pressed="false">3D</button>
   </div>
   <div class="spacer"></div>
+  <span class="live" id="live" title="Le projet est partagé : les modifications de Claude et les vôtres apparaissent en direct"><i></i><span id="liveTxt">Hors ligne</span></span>
   <button class="btn ghost" type="button" id="undoBtn" title="Annuler (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg><span class="hide-sm">Annuler</span></button>
   <button class="btn" type="button" id="newBtn">Nouveau logement</button>
   <button class="btn" type="button" id="exampleBtn" class="hide-sm">Exemple</button>
@@ -301,7 +306,7 @@ const KEY = "studio-visite-project-v1";
 function save() { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { /* photos can exceed storage: export instead */ } }
 function load() { try { const s = localStorage.getItem(KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function commit() { undoStack.push(JSON.stringify(P)); if (undoStack.length > 60) undoStack.shift(); }
-function undo() { const s = undoStack.pop(); if (!s) return; P = JSON.parse(s); sel = null; renderAll(); }
+function undo() { const s = undoStack.pop(); if (!s) return; P = JSON.parse(s); sel = null; renderAll(); pushShared(); }
 
 /* ================= 2D editor ================= */
 const svg = document.getElementById("svg"), world = document.getElementById("world"), view2d = document.getElementById("view2d");
@@ -581,11 +586,11 @@ function renderStats() {
   document.getElementById("projName").value = P.name;
 }
 function renderAll(to3d = true) { renderPlan(); renderSel(); renderPhotos(); renderStats(); if (to3d) push3D(); }
-function changed() { save(); renderAll(true); }
+function changed() { save(); renderAll(true); pushShared(); }
 document.getElementById("scale").onchange = e => { commit(); P.pxToM = Math.max(.0005, +e.target.value); changed(); };
 document.getElementById("wallH").onchange = e => { commit(); P.wallH = Math.min(3, Math.max(.5, +e.target.value)); changed(); };
 document.getElementById("planOp").oninput = () => planImg.setAttribute("opacity", document.getElementById("planOp").value);
-document.getElementById("projName").onchange = e => { P.name = e.target.value; save(); };
+document.getElementById("projName").onchange = e => { P.name = e.target.value; save(); pushShared(); };
 
 /* ================= dialogs ================= */
 function confirmBox(title, text, yes) { const d = document.getElementById("confirmDlg"); document.getElementById("cfTitle").textContent = title; document.getElementById("cfText").textContent = text; document.getElementById("cfYes").textContent = "Continuer"; document.getElementById("cfYes").onclick = () => { d.close(); yes(); }; document.getElementById("cfNo").onclick = () => d.close(); d.showModal(); }
@@ -674,6 +679,60 @@ new ResizeObserver(() => { if (window.Dollhouse) Dollhouse.resize(); }).observe(
 const origSetTool = setTool;
 setTool = function (t) { origSetTool(t); if (t === "wall" && !sel) { selBody.className = ""; selBody.innerHTML = `<div class="field"><label for="wallKind">Nouveau mur</label><select id="wallKind"><option value="ext">Mur extérieur</option><option value="int" selected>Cloison</option></select></div>`; } };
 
+/* ================= shared live project (db) ================= */
+// Le projet vit dans un document partagé : Eliott et Claude le modifient chacun de son côté, et chaque modification
+// apparaît en direct chez l'autre. Les images importées passent par le stockage de fichiers (assets).
+const CLIENT = uid() + uid(), DOC = "projects/main";
+let db = null, assets = null, lastShared = "", pushT = 0, liveTimer = 0;
+const liveEl = document.getElementById("live"), liveTxt = document.getElementById("liveTxt");
+function setLive(txt, on, flash) { liveTxt.textContent = txt; liveEl.classList.toggle("on", !!on); liveEl.classList.toggle("flash", !!flash); if (flash) { clearTimeout(liveTimer); liveTimer = setTimeout(() => { liveEl.classList.remove("flash"); liveTxt.textContent = "En direct"; }, 4000); } }
+async function hostImages() {
+  // remplace les images en data: par des fichiers hébergés, pour que le projet partagé reste léger
+  if (!assets) return;
+  const up = async src => { const blob = await (await fetch(src)).blob(); const r = await assets.upload(blob); return r.url; };
+  try {
+    if (P.planImg && P.planImg.startsWith("data:")) P.planImg = await up(P.planImg);
+    for (const ph of P.photos) if (ph.src && ph.src.startsWith("data:")) ph.src = await up(ph.src);
+    save();
+  } catch (e) { setLive("Images non partagées", true); }
+}
+function sharedJson() {
+  // sans assets, les images locales restent sur cet appareil seulement
+  const c = clone(P); if (c.planImg && c.planImg.startsWith("data:")) c.planImg = ""; c.photos = c.photos.filter(p => !(p.src || "").startsWith("data:")); return JSON.stringify(c);
+}
+function pushShared() {
+  if (!db) return; clearTimeout(pushT);
+  pushT = setTimeout(async () => {
+    await hostImages();
+    const json = sharedJson(); if (json === lastShared) return; lastShared = json;
+    setLive("Envoi…", true);
+    try { await db.doc(DOC).set({ json, from: CLIENT, by: "studio", at: Date.now() }); setLive("En direct", true); }
+    catch (e) { setLive(e && e.code === "quota_exceeded" ? "Projet trop lourd" : "Lecture seule", false); }
+  }, 700);
+}
+function applyShared(d) {
+  if (!d || typeof d.json !== "string" || d.from === CLIENT || d.json === lastShared) return;
+  let p; try { p = JSON.parse(d.json); } catch (e) { return; }
+  if (!p.walls || !p.rooms) return;
+  // garde les images restées locales sur cet appareil
+  if (!p.planImg && P.planImg && P.planImg.startsWith("data:")) p.planImg = P.planImg;
+  lastShared = d.json; commit(); P = p;
+  if (sel && !(sel.kind === "item" ? P.items : sel.kind === "room" ? P.rooms : P.walls).some(x => x.id === sel.id)) sel = null;
+  save(); renderAll(true);
+  setLive(d.by === "claude" ? "Modifié par Claude" : "Mis à jour", true, true);
+}
+async function startShared() {
+  db = await claude.use("db"); if (!db) { setLive("Hors ligne", false); return; }
+  assets = await claude.use("assets");
+  setLive("Connexion…", false);
+  const giveUp = setTimeout(() => setLive("Hors ligne", false), 10000);
+  db.doc(DOC).onSnapshot(snap => {
+    clearTimeout(giveUp);
+    if (snap.exists) applyShared(snap.data());
+    setLive("En direct", true);
+  }, e => { clearTimeout(giveUp); setLive("Hors ligne", false); });
+}
+
 /* ================= boot ================= */
 P = load() || exampleProject();
 renderAll(false); setTool("select");
@@ -682,6 +741,7 @@ requestAnimationFrame(() => { fitView(); renderPlan(); start3D(); });
   if (!window.claude || !claude.use) return;
   sample = await claude.use("sample");
   downloads = await claude.use("downloads");
+  startShared();
   if (!sample) aiBtn.title = "Disponible quand le Studio est ouvert dans Claude";
 })();
 window.__studio = { get P() { return P; }, toListing };
