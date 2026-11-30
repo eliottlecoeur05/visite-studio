@@ -25,13 +25,13 @@ const DEFAULT_LISTING = {
     [480, 640, 480, 805, "int", []],
     [480, 640, 640, 640, "int", []],
     [640, 315, 640, 805, "int", [[460, 530, "door"], [545, 615, "door"], [650, 715, "door"]]],
-    [555, 315, 1115, 315, "int", []],
+    [640, 315, 1115, 315, "int", []],   // couloir ouvert sur le séjour (plus de placard)
     [640, 537, 1115, 537, "int", []],
   ],
   tiles: [[110, 585, 325, 660], [110, 660, 480, 805], [480, 640, 640, 805]],
   rooms: [
     { name: "Séjour & cuisine", scene: "sejour", rects: [[360, 15, 1115, 315], [15, 15, 360, 255], [360, 315, 555, 445]], label: [700, 170] },
-    { name: "Entrée", scene: "entree", rects: [[110, 445, 640, 585], [325, 585, 640, 640]], label: [470, 520] },
+    { name: "Entrée", scene: "entree", rects: [[110, 445, 640, 585], [325, 585, 640, 640], [555, 315, 640, 445]], label: [470, 520] },
     { name: "Cabine montagne", scene: "cabine", rects: [[15, 255, 360, 445]], label: [190, 350] },
     { name: "Chambre 1", scene: null, rects: [[640, 315, 1115, 537]], label: [880, 430] },
     { name: "Chambre parentale", scene: "chambre", rects: [[640, 537, 1115, 805]], label: [880, 650] },
@@ -47,7 +47,7 @@ const DEFAULT_LISTING = {
     ["table", 270, 70, 490, 140], ["sofa", 740, 25, 1005, 100, 0], ["rug", 760, 110, 1000, 250],
     ["coffeeTable", 870, 165, 48], ["armchair", 710, 245, 40], ["armchair", 1000, 235, -40],
     ["sideboard", 1040, 300, 1100, 312],
-    ["bunk", 30, 268, 170, 436], ["closet", 130, 450, 360, 497], ["closet", 555, 320, 636, 445],
+    ["bunk", 30, 268, 170, 436], ["closet", 130, 450, 360, 497], ["skiBench", 597, 328, 636, 437],
     ["bed", 780, 320, 970, 468, 0], ["bed", 780, 543, 970, 692, 0], ["closet", 650, 745, 790, 800],
     ["nightstand", 745, 322], ["nightstand", 985, 322], ["nightstand", 745, 545], ["nightstand", 985, 545],
     ["bath", 135, 672, 285, 800], ["model", "toilet", 305, 775, 180, .42], ["vanity", 330, 660, 460, 690],
@@ -209,6 +209,27 @@ const F = {
     for (const y of [.3, 1.05]) { box(w, .12, d, MAT.wood, cx, y, cz); box(w * .92, .14, d * .95, MAT.duvet, cx, y + .13, cz); box(w * .6, .1, .3, MAT.pillow, cx, y + .25, cz - d / 2 + .25); }
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(.07, 1.42, .07, MAT.wood, cx + sx * w / 2, .875, cz + sz * d / 2);
   },
+  // banc d'entrée avec chaussures de ski rangées dessous ; l'assise suit le grand côté, les pointes partent du mur
+  skiBench(x1, y1, x2, y2) {
+    const vert = (y2 - y1) > (x2 - x1), L = (vert ? y2 - y1 : x2 - x1) * M, D = (vert ? x2 - x1 : y2 - y1) * M;
+    const g = new THREE.Group(); g.position.set(X((x1 + x2) / 2), 0, Z((y1 + y2) / 2)); g.rotation.y = vert ? -Math.PI / 2 : 0; root.add(g);
+    // repère local : x = longueur du banc, z = profondeur (+z = côté pièce, -z = mur)
+    box(L, .05, D, MAT.larch, 0, .44, 0, g);
+    for (const s of [-1, 1]) box(.05, .42, D * .92, MAT.larch, s * (L / 2 - .05), .21, 0, g);
+    box(L - .12, .03, D * .85, MAT.larch, 0, .07, 0, g);
+    box(L * .45, .07, D * .8, MAT.cream, -L * .18, .5, 0, g);
+    const shells = [0xb3262d, 0x22262b, 0xf2f2f0, 0x2f5fa8, 0xe0a321], n = Math.max(1, Math.floor((L - .15) / .26));
+    for (let i = 0; i < n; i++) {
+      const col = mat(shells[i % shells.length], { roughness: .35 }), cx = -L / 2 + .1 + (i + .5) * (L - .2) / n;
+      for (const s of [-1, 1]) {
+        const bx = cx + s * .065;
+        box(.11, .1, .3, col, bx, .135, .02, g);                 // coque
+        box(.12, .2, .15, col, bx, .28, -.05, g);                // tige
+        box(.115, .02, .3, MAT.black, bx, .095, .02, g);         // semelle
+        for (const h of [.2, .27, .34]) box(.125, .015, .02, MAT.metal, bx, h, .03, g);   // boucles
+      }
+    }
+  },
   closet(x1, y1, x2, y2) { const h = LISTING.wallH - .03; box((x2 - x1) * M, h, (y2 - y1) * M, MAT.larch, X((x1 + x2) / 2), h / 2, Z((y1 + y2) / 2)); },
   bed(x1, y1, x2, y2) {
     const w = (x2 - x1) * M, d = (y2 - y1) * M, cx = X((x1 + x2) / 2), cz = Z((y1 + y2) / 2);
@@ -251,7 +272,7 @@ function bakeAO() {
   const g = c.getContext("2d"); g.scale(.5, .5); g.fillStyle = "#000"; g.fillRect(0, 0, W, Hh);
   const soft = (blur, alpha, draw) => { g.save(); g.shadowColor = `rgba(255,255,255,${alpha})`; g.shadowBlur = blur; g.shadowOffsetX = 2000; /* device px: the canvas is drawn at half scale */ g.translate(-4000, 0); g.fillStyle = g.strokeStyle = "#fff"; draw(); g.restore(); };
   soft(26, .55, () => { g.lineWidth = 16; for (const [x1, y1, x2, y2] of LISTING.walls) { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); } });
-  soft(18, .45, () => { for (const f of LISTING.furniture) { const [k, a, b, c2, d] = f; if (["kitchen", "table", "sofa", "bunk", "closet", "bed", "bath", "vanity", "sideboard"].includes(k)) g.fillRect(a, b, c2 - a, d - b); else if (k === "armchair") g.fillRect(a - 40, b - 40, 80, 80); } });
+  soft(18, .45, () => { for (const f of LISTING.furniture) { const [k, a, b, c2, d] = f; if (["kitchen", "table", "sofa", "bunk", "closet", "skiBench", "bed", "bath", "vanity", "sideboard"].includes(k)) g.fillRect(a, b, c2 - a, d - b); else if (k === "armchair") g.fillRect(a - 40, b - 40, 80, 80); } });
   const t = new THREE.CanvasTexture(c);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(W * M, Hh * M), new THREE.MeshBasicMaterial({ color: 0x1a1208, alphaMap: t, transparent: true, opacity: .75, depthWrite: false }));
   m.rotation.x = -Math.PI / 2; m.position.set(X(W / 2), .03, Z(Hh / 2)); root.add(m);
