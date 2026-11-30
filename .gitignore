@@ -1,0 +1,4 @@
+outils/modeles/
+node_modules/
+*.mp4
+__pycache__/

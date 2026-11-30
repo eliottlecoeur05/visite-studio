@@ -1,0 +1,687 @@
+<meta charset="utf-8">
+<title>Studio Visite 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: an architect's drafting table. Tool rail | blueprint editor + live 3D model | properties sheet. Dark chrome, the plan itself stays paper-white. */
+:root {
+  --ink: #0f1519;  --panel: #161e24;  --raise: #1d272e;  --line: #2a363f;
+  --snow: #eef3f6; --mute: #93a3ae; --ice: #8fd0f5; --wood: #c99a62; --danger: #f08a7e;
+  --paper: #fbfbf9; --blue: #1f6fa8;
+  --f-display: "Sora", "Avenir Next", "Segoe UI", sans-serif;
+  --f-body: "Inter", "Helvetica Neue", Arial, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--ink); color: var(--snow); font-family: var(--f-body); font-size: 13.5px; overflow: hidden; }
+* { box-sizing: border-box; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.app { height: 100%; display: grid; grid-template-rows: auto 1fr; padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+
+header { display: flex; align-items: center; gap: 12px; padding: 10px max(16px, env(safe-area-inset-left, 0px)); border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+.brand { font-family: var(--f-display); font-weight: 600; font-size: 15px; letter-spacing: .01em; display: flex; align-items: center; gap: 8px; }
+.brand svg { width: 20px; height: 20px; color: var(--ice); }
+#projName { background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 5px 8px; min-width: 0; width: 240px; color: var(--snow); }
+#projName:hover, #projName:focus { border-color: var(--line); outline: none; background: var(--raise); }
+.spacer { flex: 1; }
+.btn { display: inline-flex; align-items: center; gap: 7px; background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer; font-weight: 500; white-space: nowrap; }
+.btn:hover { border-color: #3d4c57; }
+.btn:focus-visible, .tool:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--ice); outline-offset: 1px; }
+.btn.primary { background: var(--ice); color: var(--ink); border-color: var(--ice); font-weight: 600; }
+.btn.ghost { background: transparent; }
+.btn.danger { color: var(--danger); }
+.btn svg { width: 15px; height: 15px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { background: transparent; border: 0; padding: 6px 11px; cursor: pointer; color: var(--mute); }
+.seg button[aria-pressed="true"] { background: var(--raise); color: var(--snow); }
+
+.main { display: grid; grid-template-columns: 58px 1fr 320px; min-height: 0; }
+.rail { border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; gap: 4px; padding: 8px 6px; overflow-y: auto; }
+.tool { width: 46px; height: 46px; border-radius: 10px; border: 1px solid transparent; background: transparent; display: grid; place-items: center; cursor: pointer; color: var(--mute); position: relative; }
+.tool svg { width: 20px; height: 20px; }
+.tool:hover { background: var(--raise); color: var(--snow); }
+.tool[aria-pressed="true"] { background: var(--raise); border-color: var(--ice); color: var(--ice); }
+.tool kbd { position: absolute; right: 3px; bottom: 2px; font: 500 9px var(--f-mono); color: var(--mute); }
+.rail hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
+
+.stage { position: relative; min-width: 0; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; }
+.stage.v2d { grid-template-columns: 1fr 0; } .stage.v3d { grid-template-columns: 0 1fr; }
+.stage.v2d #view3d, .stage.v3d #view2d { display: none; }
+#view2d { position: relative; overflow: hidden; background: #e9ecee; background-image: linear-gradient(#dfe4e8 1px, transparent 1px), linear-gradient(90deg, #dfe4e8 1px, transparent 1px); background-size: 24px 24px; cursor: crosshair; touch-action: none; }
+#view2d.select { cursor: default; } #view2d.pan { cursor: grab; }
+#svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
+#view3d { position: relative; background: #10171c; border-left: 1px solid var(--line); min-width: 0; }
+#dh { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#dhLabels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.rlabel { position: absolute; left: 0; top: 0; pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; background: rgba(14,20,24,.72); border: 1px solid rgba(255,255,255,.14); color: var(--snow); border-radius: 999px; padding: 4px 6px 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.rlabel i { font-style: normal; font-size: 10.5px; background: var(--ice); color: var(--ink); border-radius: 999px; padding: 1px 7px; }
+.rlabel.nophoto { padding-right: 10px; cursor: default; opacity: .7; }
+.rlabel:hover, .rlabel.hot { background: var(--ice); color: var(--ink); }
+.badge { position: absolute; left: 12px; top: 12px; font: 500 11px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); background: rgba(15,21,25,.7); padding: 4px 8px; border-radius: 6px; pointer-events: none; }
+#view2d .badge { color: #50606b; background: rgba(255,255,255,.75); }
+#hint { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); background: rgba(15,21,25,.88); color: var(--snow); padding: 7px 12px; border-radius: 8px; font-size: 12.5px; pointer-events: none; max-width: calc(100% - 24px); text-align: center; }
+.zoom { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 4px; }
+.zoom button { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #c9d2d8; background: #fff; color: #26323a; cursor: pointer; font-weight: 600; }
+
+aside.panel { border-left: 1px solid var(--line); background: var(--panel); overflow-y: auto; padding: 14px 14px 40px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.sec h3 { font: 600 11px var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: var(--mute); margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; }
+.field { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 8px; margin-bottom: 8px; }
+.field label { color: var(--mute); font-size: 12.5px; }
+.field input, .field select, textarea { width: 100%; min-width: 0; background: var(--raise); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; }
+.field input[type=number] { font-family: var(--f-mono); font-size: 12.5px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.muted { color: var(--mute); font-size: 12.5px; line-height: 1.5; }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.palette { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.palette button { background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 8px 4px; cursor: pointer; font-size: 11.5px; display: grid; gap: 4px; justify-items: center; }
+.palette button[aria-pressed="true"] { border-color: var(--ice); color: var(--ice); }
+.palette svg { width: 22px; height: 22px; }
+.photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.photos figure { margin: 0; position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: var(--raise); }
+.photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photos figcaption { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10.5px; padding: 3px 5px; background: rgba(0,0,0,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drop { border: 1.5px dashed var(--line); border-radius: 10px; padding: 12px; text-align: center; color: var(--mute); cursor: pointer; display: block; }
+.drop:hover { border-color: var(--ice); color: var(--snow); }
+.drop input { display: none; }
+.stat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.stat div { background: var(--raise); border-radius: 8px; padding: 8px; }
+.stat b { display: block; font: 600 16px var(--f-mono); font-variant-numeric: tabular-nums; }
+.stat span { color: var(--mute); font-size: 11px; }
+#aiStatus { margin-top: 8px; }
+
+dialog { background: var(--panel); color: var(--snow); border: 1px solid var(--line); border-radius: 14px; padding: 18px; width: min(720px, calc(100vw - 32px)); }
+dialog::backdrop { background: rgba(0,0,0,.6); }
+dialog h2 { font-family: var(--f-display); font-size: 18px; margin: 0 0 10px; }
+dialog textarea { height: 300px; font: 12px var(--f-mono); }
+#lightbox { width: min(900px, calc(100vw - 32px)); padding: 10px; }
+#lightbox img { width: 100%; max-height: 75vh; object-fit: contain; display: block; border-radius: 8px; }
+#lightbox p { margin: 10px 4px 2px; font-weight: 600; }
+
+@media (max-width: 900px) {
+  .main { grid-template-columns: 52px 1fr; grid-template-rows: 1fr auto; }
+  aside.panel { grid-column: 1 / -1; max-height: 38vh; border-left: 0; border-top: 1px solid var(--line); }
+  .stage { grid-template-columns: 1fr 0; } .stage #view3d { display: none; }
+  .stage.v3d { grid-template-columns: 0 1fr; } .stage.v3d #view3d { display: block; } .stage.v3d #view2d { display: none; }
+  #projName { width: 150px; }
+  .hide-sm { display: none; }
+}
+</style>
+
+<div class="app">
+<header>
+  <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg>Studio</div>
+  <input id="projName" aria-label="Nom du logement" value="Appartement Alpe d'Huez">
+  <div class="seg" role="group" aria-label="Affichage">
+    <button type="button" data-view="v2d" aria-pressed="false">Plan</button>
+    <button type="button" data-view="both" aria-pressed="true" class="hide-sm">Plan + 3D</button>
+    <button type="button" data-view="v3d" aria-pressed="false">3D</button>
+  </div>
+  <div class="spacer"></div>
+  <button class="btn ghost" type="button" id="undoBtn" title="Annuler (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg><span class="hide-sm">Annuler</span></button>
+  <button class="btn" type="button" id="newBtn">Nouveau logement</button>
+  <button class="btn" type="button" id="exampleBtn" class="hide-sm">Exemple</button>
+  <button class="btn" type="button" id="importBtn">Importer</button>
+  <button class="btn primary" type="button" id="exportBtn">Exporter</button>
+</header>
+
+<div class="main">
+  <nav class="rail" aria-label="Outils">
+    <button class="tool" type="button" data-tool="select" title="Sélectionner et déplacer (V)" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 3l14 8-6 2-2 6z"/></svg><kbd>V</kbd></button>
+    <button class="tool" type="button" data-tool="pan" title="Déplacer la vue (H ou espace)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg><kbd>H</kbd></button>
+    <hr>
+    <button class="tool" type="button" data-tool="wall" title="Mur : clic, clic… Échap pour finir (W)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"><path d="M4 20V4h16"/></svg><kbd>W</kbd></button>
+    <button class="tool" type="button" data-tool="door" title="Porte : cliquez sur un mur (D)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4M16 20h4M8 20V8a12 12 0 0112 12"/></svg><kbd>D</kbd></button>
+    <button class="tool" type="button" data-tool="window" title="Fenêtre : cliquez sur un mur (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4M17 12h4"/><rect x="7" y="10" width="10" height="4"/></svg><kbd>F</kbd></button>
+    <button class="tool" type="button" data-tool="bay" title="Baie vitrée : cliquez sur un mur (B)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h2M20 12h2"/><rect x="4" y="10" width="16" height="4"/><path d="M12 10v4"/></svg><kbd>B</kbd></button>
+    <hr>
+    <button class="tool" type="button" data-tool="room" title="Pièce : tracez un rectangle (R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"><rect x="4" y="5" width="16" height="14"/></svg><kbd>R</kbd></button>
+    <button class="tool" type="button" data-tool="item" title="Meuble : choisissez dans la palette puis cliquez (M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11V8a2 2 0 012-2h12a2 2 0 012 2v3"/><path d="M3 11h18v5H3zM5 16v3M19 16v3"/></svg><kbd>M</kbd></button>
+    <hr>
+    <button class="tool" type="button" data-tool="measure" title="Calibrer l'échelle : cliquez deux points d'une longueur connue (C)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg><kbd>C</kbd></button>
+  </nav>
+
+  <div class="stage" id="stage">
+    <div id="view2d" class="select">
+      <svg id="svg" aria-label="Éditeur de plan"><g id="world"><image id="planImg" x="0" y="0" opacity=".55"/><g id="gRooms"></g><g id="gItems"></g><g id="gWalls"></g><g id="gHandles"></g><g id="gDraft"></g></g></svg>
+      <div class="badge">Plan 2D</div>
+      <div id="hint">Choisissez un outil à gauche</div>
+      <div class="zoom"><button type="button" id="zIn" aria-label="Zoomer">+</button><button type="button" id="zOut" aria-label="Dézoomer">−</button><button type="button" id="zFit" aria-label="Ajuster" title="Ajuster">⤢</button></div>
+    </div>
+    <div id="view3d">
+      <canvas id="dh"></canvas><div id="dhLabels"></div>
+      <div class="badge">Maquette 3D · en direct</div>
+    </div>
+  </div>
+
+  <aside class="panel" aria-label="Propriétés">
+    <section class="sec" id="selSec">
+      <h3>Sélection</h3>
+      <div id="selBody" class="muted">Rien de sélectionné. Cliquez un mur, une pièce ou un meuble.</div>
+    </section>
+
+    <section class="sec" id="palSec">
+      <h3>Meubles</h3>
+      <div class="palette" id="palette"></div>
+    </section>
+
+    <section class="sec">
+      <h3>Plan &amp; échelle</h3>
+      <label class="drop" for="planFile"><input type="file" id="planFile" accept="image/*">Déposer ou choisir le plan (image)</label>
+      <div class="row" style="margin-top:8px"><button class="btn" type="button" id="aiBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l1.8 4.7L18.5 9.5 13.8 11.3 12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Lire le plan avec Claude</button></div>
+      <div id="aiStatus" class="muted"></div>
+      <div class="field" style="margin-top:10px"><label for="scale">Échelle</label><input type="number" id="scale" step="0.0005" min="0.0005"></div>
+      <div class="field"><label for="wallH">Hauteur murs</label><input type="number" id="wallH" step="0.05" min="0.5" max="3"></div>
+      <div class="field"><label for="planOp">Opacité plan</label><input type="range" id="planOp" min="0" max="1" step="0.05" value=".55"></div>
+      <div class="stat"><div><b id="stArea">0</b><span>m² de pièces</span></div><div><b id="stRooms">0</b><span>pièces</span></div><div><b id="stItems">0</b><span>meubles</span></div></div>
+    </section>
+
+    <section class="sec">
+      <h3>Photos <span id="phCount" class="mono"></span></h3>
+      <label class="drop" for="photoFiles"><input type="file" id="photoFiles" accept="image/*" multiple>Ajouter les photos de l'annonce</label>
+      <div class="photos" id="photos" style="margin-top:8px"></div>
+      <p class="muted">Associez chaque photo à une pièce dans « Sélection ». Dans la 3D, cliquer la pièce ouvre sa photo.</p>
+    </section>
+  </aside>
+</div>
+</div>
+
+<dialog id="ioDlg"><h2 id="ioTitle">Exporter</h2><p class="muted" id="ioText"></p><textarea id="ioArea" spellcheck="false" aria-label="Données du projet"></textarea><div class="row" style="margin-top:10px;justify-content:flex-end"><input type="file" id="ioFile" accept="application/json,.json" hidden><button class="btn" type="button" id="ioFileBtn" hidden>Choisir un fichier</button><button class="btn" type="button" id="ioCopy">Copier</button><button class="btn" type="button" id="ioSave">Enregistrer le fichier</button><button class="btn primary" type="button" id="ioOk">Fermer</button></div></dialog>
+<dialog id="confirmDlg"><h2 id="cfTitle"></h2><p class="muted" id="cfText"></p><div class="row" style="justify-content:flex-end"><button class="btn" type="button" id="cfNo">Annuler</button><button class="btn primary" type="button" id="cfYes">Continuer</button></div></dialog>
+<dialog id="lightbox"><img id="lbImg" alt=""><p id="lbName"></p><div class="row" style="justify-content:flex-end"><button class="btn" type="button" onclick="this.closest('dialog').close()">Fermer</button></div></dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/fflate.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/EXRLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/geometries/RoundedBoxGeometry.js"></script>
+<script src="dh-assets.js"></script>
+<script src="dollhouse.js"></script>
+<script>
+"use strict";
+/* ================= catalogue ================= */
+// kind: rect = drawn from its footprint; point = fixed footprint; model = CC0 3D object
+const CAT = {
+  sofa:       { label: "Canapé", kind: "rect", w: 2.2, d: .9, icon: "M3 11h18v6H3zM5 11V8h14v3" },
+  armchair:   { label: "Fauteuil", kind: "point", w: .8, d: .8, icon: "M6 10h12v7H6zM6 10V7h12v3" },
+  bed:        { label: "Lit double", kind: "rect", w: 1.6, d: 2.05, icon: "M4 6h16v14H4zM6 8h5v3H6zM13 8h5v3h-5z" },
+  single:     { label: "Lit simple", kind: "rect", w: .95, d: 2.0, eng: "bed", icon: "M8 5h8v15H8zM10 7h4v3h-4z" },
+  bunk:       { label: "Superposés", kind: "rect", w: 1.0, d: 2.0, icon: "M7 4h10v16H7zM7 12h10" },
+  nightstand: { label: "Chevet", kind: "point", w: .4, d: .35, icon: "M8 8h8v8H8z" },
+  table:      { label: "Table", kind: "rect", w: 1.8, d: .9, icon: "M4 9h16v5H4zM6 14v4M18 14v4" },
+  coffeeTable:{ label: "Table basse", kind: "point", w: .9, d: .9, icon: "M12 7a5 5 0 100 10 5 5 0 000-10z" },
+  counter:    { label: "Plan cuisine", kind: "rect", w: 2.4, d: .62, icon: "M3 9h18v8H3zM7 12h3" },
+  sideboard:  { label: "Buffet", kind: "rect", w: 1.4, d: .45, icon: "M4 9h16v7H4z" },
+  closet:     { label: "Placard", kind: "rect", w: 1.2, d: .6, icon: "M6 4h12v16H6zM12 4v16" },
+  rug:        { label: "Tapis", kind: "rect", w: 2.0, d: 1.4, icon: "M4 7h16v10H4z" },
+  bath:       { label: "Baignoire", kind: "rect", w: 1.7, d: .75, icon: "M3 10h18v6a3 3 0 01-3 3H6a3 3 0 01-3-3z" },
+  shower:     { label: "Douche", kind: "rect", w: .9, d: .9, icon: "M5 5h14v14H5zM9 9l6 6" },
+  vanity:     { label: "Vasque", kind: "rect", w: .8, d: .45, icon: "M4 9h16v4H4zM9 11h6" },
+  toilet:     { label: "WC", kind: "model", model: "toilet", w: .42, icon: "M9 4h6v5H9zM8 9h8a4 4 0 01-8 0" },
+  plant:      { label: "Plante", kind: "model", model: "pottedPlant", w: .5, icon: "M12 20v-8M12 12c-4 0-6-3-6-7 4 0 6 3 6 7zM12 12c4 0 6-3 6-7-4 0-6 3-6 7" },
+  floorLamp:  { label: "Lampadaire", kind: "model", model: "lampRoundFloor", w: .38, icon: "M9 4h6l2 5H7zM12 9v11M9 20h6" },
+  lamp:       { label: "Lampe", kind: "model", model: "lampRoundTable", w: .26, elev: .45, icon: "M9 6h6l2 5H7zM12 11v6M9 17h6" },
+  adirondack: { label: "Transat", kind: "point", w: .7, d: .8, icon: "M6 18l3-12h6l3 12M6 13h12" },
+};
+
+/* ================= project model ================= */
+let P = null, undoStack = [], sel = null, tool = "select", itemType = "sofa";
+const uid = () => Math.random().toString(36).slice(2, 9);
+const clone = o => JSON.parse(JSON.stringify(o));
+const pxPerM = () => 1 / P.pxToM;
+
+function blankProject(planSrc, w, h) {
+  return { v: 1, name: "Nouveau logement", planImg: planSrc || "", planSize: [w || 1400, h || 900], pxToM: .01, wallH: 1.45, exterior: 22, interior: 12,
+    walls: [], rooms: [], items: [], photos: [], panels: [], extraFloor: [] };
+}
+/* the Alpe d'Huez listing, converted from the engine's format to the studio's editable one */
+function exampleProject() {
+  const L = Dollhouse.DEFAULT_LISTING, p = blankProject("photos/00-plan.jpg", 1456, 819);
+  Object.assign(p, { name: "Appartement Alpe d'Huez", pxToM: L.pxToM, wallH: L.wallH, exterior: L.exterior, interior: L.interior, panels: clone(L.panels || []), extraFloor: clone(L.floor) });
+  p.walls = L.walls.map(([x1, y1, x2, y2, kind, holes]) => ({ id: uid(), x1, y1, x2, y2, kind, holes: (holes || []).map(([a, b, type]) => ({ id: uid(), a, b, type })) }));
+  const photoFor = { entree: "04-coin-repas", sejour: "01-sejour-cuisine", cabine: "05-cabine-montagne", chambre: "06-chambre-sde", sdb: "07-salle-de-bain", terrasse: "08-terrasse" };
+  const photos = ["01-sejour-cuisine", "02-salon-baie", "03-salon-canape", "04-coin-repas", "05-cabine-montagne", "06-chambre-sde", "07-salle-de-bain", "08-terrasse", "09-terrasse-vue", "10-salon-vers-terrasse"];
+  p.photos = photos.map(n => ({ id: n, name: n.slice(3).replace(/-/g, " "), src: `photos/${n}.jpg` }));
+  const tileSet = new Set(L.tiles.map(String));
+  p.rooms = L.rooms.map(r => ({ id: uid(), name: r.name, rects: clone(r.rects), floor: r.scene === "terrasse" ? "terrasse" : (r.rects.some(x => tileSet.has(String(x))) || /bain|eau|WC/.test(r.name) ? "carrelage" : "parquet"), photo: r.scene ? photoFor[r.scene] : null }));
+  p.items = [];
+  for (const f of L.furniture) {
+    const [k, ...a] = f;
+    if (k === "model") { const [name, x, y, rot, w, elev] = a; const t = Object.keys(CAT).find(c => CAT[c].model === name); if (t) p.items.push({ id: uid(), type: t, x, y, rot: rot || 0, w, elev: elev || CAT[t].elev || 0 }); else p.items.push({ id: uid(), type: "raw", raw: f, bbox: [x - 15, y - 15, x + 15, y + 15] }); }
+    else if (k === "kitchen") { const xs = [a[0], a[2], a[4], a[6]], ys = [a[1], a[3], a[5], a[7]]; p.items.push({ id: uid(), type: "raw", raw: f, bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], label: "Cuisine" }); }
+    else if (CAT[k] && CAT[k].kind === "rect") { const [x1, y1, x2, y2] = a; p.items.push({ id: uid(), type: k, x: (x1 + x2) / 2, y: (y1 + y2) / 2, w: (x2 - x1) * L.pxToM, d: (y2 - y1) * L.pxToM, rot: 0 }); }
+    else if (k === "coffeeTable") p.items.push({ id: uid(), type: k, x: a[0], y: a[1], w: a[2] * 2 * L.pxToM, d: a[2] * 2 * L.pxToM, rot: 0 });
+    else if (k === "nightstand") p.items.push({ id: uid(), type: k, x: a[0], y: a[1] + .2 / L.pxToM, w: .4, d: .35, rot: 0 });
+    else if (CAT[k]) p.items.push({ id: uid(), type: k, x: a[0], y: a[1], w: CAT[k].w, d: CAT[k].d, rot: a[2] || 0 });
+  }
+  return p;
+}
+
+/* studio → engine listing */
+function toListing(p) {
+  const m = p.pxToM, R = [];
+  const rooms = p.rooms.filter(r => r.rects.length);
+  const floorRects = rooms.filter(r => r.floor !== "terrasse").flatMap(r => r.rects);
+  const tiles = rooms.filter(r => r.floor === "carrelage").flatMap(r => r.rects);
+  const terr = rooms.find(r => r.floor === "terrasse");
+  const big = r => r.rects.slice().sort((a, b) => (b[2] - b[0]) * (b[3] - b[1]) - (a[2] - a[0]) * (a[3] - a[1]))[0];
+  for (const it of p.items) {
+    const c = CAT[it.type];
+    if (it.type === "raw") { R.push(it.raw); continue; }
+    if (!c) continue;
+    const eng = c.eng || it.type;
+    let piece;
+    if (c.kind === "rect") {
+      const turned = Math.round(((it.rot % 180) + 180) % 180) === 90;
+      const hw = (turned ? it.d : it.w) / m / 2, hd = (turned ? it.w : it.d) / m / 2;
+      // engine draws the piece unrotated around the centre; the wrapper turns it
+      const w0 = it.w / m / 2, d0 = it.d / m / 2;
+      piece = [eng, it.x - w0, it.y - d0, it.x + w0, it.y + d0];
+      if (it.rot % 360) { R.push(["rotated", it.rot, it.x, it.y, piece]); continue; }
+    } else if (c.kind === "model") piece = ["model", c.model, it.x, it.y, it.rot || 0, it.w, it.elev || c.elev || 0];
+    else if (it.type === "coffeeTable") piece = ["coffeeTable", it.x, it.y, it.w / m / 2];
+    else if (it.type === "nightstand") piece = it.rot % 360 ? ["rotated", it.rot, it.x, it.y, ["nightstand", it.x, it.y - .2 / m]] : ["nightstand", it.x, it.y - .2 / m];
+    else piece = [eng, it.x, it.y, it.rot || 0];
+    R.push(piece);
+  }
+  return {
+    planSize: p.planSize, pxToM: m, wallH: p.wallH, exterior: p.exterior, interior: p.interior,
+    floor: [...(p.extraFloor || []), ...floorRects], tiles,
+    walls: p.walls.map(w => [w.x1, w.y1, w.x2, w.y2, w.kind, w.holes.map(h => [Math.min(h.a, h.b), Math.max(h.a, h.b), h.type])]),
+    rooms: rooms.map(r => { const b = big(r); return { name: r.name, photo: r.photo, rects: r.rects, label: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2] }; }),
+    balcony: terr ? { rect: big(terr), parapet: 1 } : null,
+    panels: p.panels || [], furniture: R,
+  };
+}
+
+/* ================= persistence & undo ================= */
+const KEY = "studio-visite-project-v1";
+function save() { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { /* photos can exceed storage: export instead */ } }
+function load() { try { const s = localStorage.getItem(KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+function commit() { undoStack.push(JSON.stringify(P)); if (undoStack.length > 60) undoStack.shift(); }
+function undo() { const s = undoStack.pop(); if (!s) return; P = JSON.parse(s); sel = null; renderAll(); }
+
+/* ================= 2D editor ================= */
+const svg = document.getElementById("svg"), world = document.getElementById("world"), view2d = document.getElementById("view2d");
+const gWalls = document.getElementById("gWalls"), gRooms = document.getElementById("gRooms"), gItems = document.getElementById("gItems"), gHandles = document.getElementById("gHandles"), gDraft = document.getElementById("gDraft");
+const planImg = document.getElementById("planImg"), hint = document.getElementById("hint");
+let vx = 0, vy = 0, vs = .6;                                  // view transform: screen = (plan - v) * s
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function applyView() { world.setAttribute("transform", `scale(${vs}) translate(${-vx} ${-vy})`); }
+function toPlan(ev) { const r = svg.getBoundingClientRect(); return [(ev.clientX - r.left) / vs + vx, (ev.clientY - r.top) / vs + vy]; }
+function fitView() {
+  const r = svg.getBoundingClientRect(); if (!r.width) return;
+  const [w, h] = P.planSize; vs = Math.min(r.width / (w + 60), r.height / (h + 60)); vx = -((r.width / vs) - w) / 2; vy = -((r.height / vs) - h) / 2; applyView();
+}
+const snap = v => Math.round(v / 5) * 5;
+function snapPoint(x, y, ref) {
+  // magnet to existing wall ends, then to the axis of the previous point
+  let best = null, bd = 14 / vs;
+  for (const w of P.walls) for (const [px, py] of [[w.x1, w.y1], [w.x2, w.y2]]) { const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = [px, py]; } }
+  if (best) return best;
+  x = snap(x); y = snap(y);
+  if (ref) { if (Math.abs(x - ref[0]) > Math.abs(y - ref[1])) y = ref[1]; else x = ref[0]; }
+  return [x, y];
+}
+const wallLen = w => Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+const isH = w => Math.abs(w.y2 - w.y1) < Math.abs(w.x2 - w.x1);
+
+function renderPlan() {
+  planImg.setAttribute("href", P.planImg || ""); planImg.setAttribute("width", P.planSize[0]); planImg.setAttribute("height", P.planSize[1]);
+  planImg.setAttribute("opacity", document.getElementById("planOp").value);
+  gRooms.innerHTML = ""; gItems.innerHTML = ""; gWalls.innerHTML = ""; gHandles.innerHTML = "";
+  for (const r of P.rooms) {
+    const on = sel && sel.kind === "room" && sel.id === r.id;
+    const fill = r.floor === "carrelage" ? "rgba(70,90,105,.18)" : r.floor === "terrasse" ? "rgba(140,100,60,.2)" : "rgba(201,154,98,.18)";
+    r.rects.forEach((q, i) => { const e = el("rect", { x: q[0], y: q[1], width: q[2] - q[0], height: q[3] - q[1], fill, stroke: on ? "#1f6fa8" : "rgba(31,111,168,.45)", "stroke-width": (on ? 3 : 1.5) / vs, "stroke-dasharray": `${6 / vs} ${4 / vs}`, "data-k": "room", "data-id": r.id, "data-i": i }, gRooms); });
+    const b = r.rects[0]; if (b) { const t = el("text", { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, "text-anchor": "middle", "font-size": 15 / Math.max(vs, .45), "font-family": "Inter, sans-serif", "font-weight": 600, fill: "#1d3a4d", "pointer-events": "none" }, gRooms); t.textContent = r.name + (r.photo ? " 📷" : ""); }
+  }
+  for (const it of P.items) {
+    const on = sel && sel.kind === "item" && sel.id === it.id;
+    if (it.type === "raw") { const [x1, y1, x2, y2] = it.bbox; el("rect", { x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: "rgba(201,154,98,.35)", stroke: on ? "#1f6fa8" : "#9a7446", "stroke-width": (on ? 3 : 1) / vs, "data-k": "item", "data-id": it.id }, gItems); continue; }
+    const w = it.w * pxPerM(), d = (it.d || it.w) * pxPerM();
+    const g = el("g", { transform: `translate(${it.x} ${it.y}) rotate(${it.rot || 0})`, "data-k": "item", "data-id": it.id }, gItems);
+    const round = CAT[it.type] && (it.type === "coffeeTable" || CAT[it.type].kind === "model");
+    if (round) el("circle", { r: w / 2, fill: "rgba(201,154,98,.55)", stroke: on ? "#1f6fa8" : "#8a6538", "stroke-width": (on ? 3 : 1.2) / vs }, g);
+    else el("rect", { x: -w / 2, y: -d / 2, width: w, height: d, rx: 4, fill: "rgba(201,154,98,.55)", stroke: on ? "#1f6fa8" : "#8a6538", "stroke-width": (on ? 3 : 1.2) / vs }, g);
+    el("line", { x1: 0, y1: -d / 2 + 3 / vs, x2: 0, y2: -d / 2 + 9 / vs, stroke: "#5b4020", "stroke-width": 2 / vs }, g); // marks the back
+  }
+  for (const w of P.walls) {
+    const on = sel && sel.kind === "wall" && sel.id === w.id;
+    const t = w.kind === "ext" ? P.exterior : P.interior;
+    el("line", { x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2, stroke: on ? "#1f6fa8" : "#26313a", "stroke-width": Math.max(t, 4 / vs), "stroke-linecap": "square", "data-k": "wall", "data-id": w.id }, gWalls);
+    const h = isH(w);
+    for (const o of w.holes) {
+      const col = o.type === "door" ? "#e9ecee" : "#cfe9f7";
+      const oon = sel && sel.kind === "hole" && sel.id === o.id;
+      const [ax, ay, bx, by] = h ? [o.a, w.y1, o.b, w.y1] : [w.x1, o.a, w.x1, o.b];
+      el("line", { x1: ax, y1: ay, x2: bx, y2: by, stroke: oon ? "#1f9bdc" : col, "stroke-width": Math.max(t, 4 / vs) + 1, "data-k": "hole", "data-id": o.id, "data-w": w.id }, gWalls);
+      if (o.type !== "door") el("line", { x1: ax, y1: ay, x2: bx, y2: by, stroke: "#5d97b8", "stroke-width": 1.5 / vs, "pointer-events": "none" }, gWalls);
+      else { const L = Math.abs(o.b - o.a); el("path", { d: h ? `M${ax} ${ay} l0 ${-L} A${L} ${L} 0 0 1 ${bx} ${by}` : `M${ax} ${ay} l${L} 0 A${L} ${L} 0 0 1 ${bx} ${by}`, fill: "none", stroke: "#8a9aa5", "stroke-width": 1 / vs, "pointer-events": "none" }, gWalls); }
+    }
+    if (on) for (const [end, x, y] of [["1", w.x1, w.y1], ["2", w.x2, w.y2]]) el("circle", { cx: x, cy: y, r: 7 / vs, fill: "#fff", stroke: "#1f6fa8", "stroke-width": 2 / vs, "data-k": "end", "data-id": w.id, "data-end": end, style: "cursor:move" }, gHandles);
+  }
+  if (sel && sel.kind === "room") { const r = P.rooms.find(x => x.id === sel.id); if (r) r.rects.forEach((q, i) => el("circle", { cx: q[2], cy: q[3], r: 7 / vs, fill: "#fff", stroke: "#1f6fa8", "stroke-width": 2 / vs, "data-k": "corner", "data-id": r.id, "data-i": i, style: "cursor:nwse-resize" }, gHandles)); }
+}
+
+/* pointer interactions */
+let drag = null, draftWall = null, measureA = null, spaceDown = false;
+const HINTS = {
+  select: "Cliquez pour sélectionner, glissez pour déplacer. Suppr pour effacer, R pour tourner un meuble.",
+  pan: "Glissez pour déplacer la vue, molette pour zoomer.",
+  wall: "Cliquez le début du mur puis chaque angle. Double-clic ou Échap pour terminer. Les murs s'aimantent à 90°.",
+  door: "Cliquez sur un mur pour y poser une porte.", window: "Cliquez sur un mur pour y poser une fenêtre.", bay: "Cliquez sur un mur pour y poser une baie vitrée.",
+  room: "Tracez un rectangle sur la pièce. Nommez-la et associez sa photo à droite.",
+  item: "Cliquez sur le plan pour poser le meuble choisi dans la palette.",
+  measure: "Cliquez deux points dont vous connaissez la distance réelle (une cote du plan).",
+};
+function setTool(t) {
+  tool = t; draftWall = null; measureA = null; gDraft.innerHTML = "";
+  document.querySelectorAll(".tool").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tool === t)));
+  view2d.className = t === "select" ? "select" : t === "pan" ? "pan" : "";
+  hint.textContent = HINTS[t];
+}
+function nearestWall(x, y) {
+  let best = null, bd = 25 / vs;
+  for (const w of P.walls) {
+    const h = isH(w), [a0, a1] = h ? [Math.min(w.x1, w.x2), Math.max(w.x1, w.x2)] : [Math.min(w.y1, w.y2), Math.max(w.y1, w.y2)];
+    const along = h ? x : y, off = h ? Math.abs(y - w.y1) : Math.abs(x - w.x1);
+    if (along >= a0 && along <= a1 && off < bd) { bd = off; best = w; }
+  }
+  return best;
+}
+svg.addEventListener("pointerdown", ev => {
+  svg.setPointerCapture(ev.pointerId);
+  const [x, y] = toPlan(ev), tgt = ev.target, k = tgt.dataset && tgt.dataset.k;
+  if (tool === "pan" || spaceDown || ev.button === 1 || ev.button === 2) { drag = { pan: true, sx: ev.clientX, sy: ev.clientY, vx, vy }; view2d.classList.add("pan"); return; }
+  if (tool === "select") {
+    if (!k) { sel = null; renderAll(false); drag = { pan: true, sx: ev.clientX, sy: ev.clientY, vx, vy }; return; }
+    commit();
+    if (k === "end") { drag = { end: tgt.dataset.end, wall: P.walls.find(w => w.id === tgt.dataset.id) }; return; }
+    if (k === "corner") { drag = { corner: true, room: P.rooms.find(r => r.id === tgt.dataset.id), i: +tgt.dataset.i }; return; }
+    const id = tgt.dataset.id || tgt.parentNode.dataset.id, kind = k === "hole" ? "hole" : (tgt.closest("[data-k]").dataset.k);
+    sel = { kind, id, wid: tgt.dataset.w };
+    if (kind === "room") sel.i = +tgt.dataset.i;
+    drag = { move: true, x0: x, y0: y, before: JSON.stringify(P) };
+    renderAll(false); return;
+  }
+  if (tool === "wall") {
+    const p = snapPoint(x, y, draftWall && draftWall.pts[draftWall.pts.length - 1]);
+    if (!draftWall) { draftWall = { pts: [p] }; return; }
+    const last = draftWall.pts[draftWall.pts.length - 1];
+    if (p[0] === last[0] && p[1] === last[1]) { draftWall = null; gDraft.innerHTML = ""; return; }
+    commit(); P.walls.push({ id: uid(), x1: last[0], y1: last[1], x2: p[0], y2: p[1], kind: document.getElementById("wallKind") ? document.getElementById("wallKind").value : "int", holes: [] });
+    draftWall.pts.push(p); changed(); return;
+  }
+  if (tool === "door" || tool === "window" || tool === "bay") {
+    const w = nearestWall(x, y); if (!w) { hint.textContent = "Cliquez plus près d'un mur."; return; }
+    const widthM = { door: .85, window: 1.2, bay: 2.2 }[tool], half = widthM / P.pxToM / 2, c = isH(w) ? x : y;
+    commit(); const o = { id: uid(), a: Math.round(c - half), b: Math.round(c + half), type: tool }; w.holes.push(o); sel = { kind: "hole", id: o.id, wid: w.id }; changed(); return;
+  }
+  if (tool === "room") { drag = { room: true, x0: snap(x), y0: snap(y) }; return; }
+  if (tool === "item") {
+    const c = CAT[itemType]; commit();
+    const it = { id: uid(), type: itemType, x: snap(x), y: snap(y), w: c.w, d: c.d || c.w, rot: 0 }; if (c.elev) it.elev = c.elev;
+    P.items.push(it); sel = { kind: "item", id: it.id }; changed(); return;
+  }
+  if (tool === "measure") {
+    if (!measureA) { measureA = [x, y]; return; }
+    const px = Math.hypot(x - measureA[0], y - measureA[1]); measureA = null; gDraft.innerHTML = "";
+    askNumber("Calibrer l'échelle", `Ce segment mesure ${Math.round(px)} px sur le plan. Quelle est sa longueur réelle, en mètres ?`, m => { if (m > 0) { commit(); P.pxToM = +(m / px).toFixed(5); changed(); } });
+  }
+});
+svg.addEventListener("pointermove", ev => {
+  const [x, y] = toPlan(ev);
+  if (drag && drag.pan) { vx = drag.vx - (ev.clientX - drag.sx) / vs; vy = drag.vy - (ev.clientY - drag.sy) / vs; applyView(); return; }
+  if (drag && drag.end) { const w = drag.wall, other = drag.end === "1" ? [w.x2, w.y2] : [w.x1, w.y1]; const p = snapPoint(x, y, other); if (drag.end === "1") { w.x1 = p[0]; w.y1 = p[1]; } else { w.x2 = p[0]; w.y2 = p[1]; } renderPlan(); return; }
+  if (drag && drag.corner) { const q = drag.room.rects[drag.i]; q[2] = Math.max(q[0] + 10, snap(x)); q[3] = Math.max(q[1] + 10, snap(y)); renderPlan(); return; }
+  if (drag && drag.move) {
+    const dx = snap(x - drag.x0), dy = snap(y - drag.y0); if (!dx && !dy) return;
+    const base = JSON.parse(drag.before);
+    if (sel.kind === "item") { const b = base.items.find(i => i.id === sel.id), it = P.items.find(i => i.id === sel.id); if (it.type === "raw") { it.raw = shiftRaw(b.raw, dx, dy); it.bbox = [b.bbox[0] + dx, b.bbox[1] + dy, b.bbox[2] + dx, b.bbox[3] + dy]; } else { it.x = b.x + dx; it.y = b.y + dy; } }
+    else if (sel.kind === "room") { const b = base.rooms.find(r => r.id === sel.id), r = P.rooms.find(q => q.id === sel.id); r.rects = b.rects.map(q => [q[0] + dx, q[1] + dy, q[2] + dx, q[3] + dy]); }
+    else if (sel.kind === "wall") { const b = base.walls.find(w => w.id === sel.id), w = P.walls.find(q => q.id === sel.id); Object.assign(w, { x1: b.x1 + dx, y1: b.y1 + dy, x2: b.x2 + dx, y2: b.y2 + dy }); const h = isH(w); w.holes = b.holes.map(o => ({ ...o, a: o.a + (h ? dx : dy), b: o.b + (h ? dx : dy) })); }
+    else if (sel.kind === "hole") { const bw = base.walls.find(w => w.id === sel.wid), w = P.walls.find(q => q.id === sel.wid), bo = bw.holes.find(o => o.id === sel.id), o = w.holes.find(q => q.id === sel.id), dd = isH(w) ? dx : dy; o.a = bo.a + dd; o.b = bo.b + dd; }
+    renderPlan(); return;
+  }
+  if (drag && drag.room) { gDraft.innerHTML = ""; el("rect", { x: Math.min(drag.x0, snap(x)), y: Math.min(drag.y0, snap(y)), width: Math.abs(snap(x) - drag.x0), height: Math.abs(snap(y) - drag.y0), fill: "rgba(31,111,168,.12)", stroke: "#1f6fa8", "stroke-width": 2 / vs }, gDraft); return; }
+  if (tool === "wall" && draftWall) { const last = draftWall.pts[draftWall.pts.length - 1], p = snapPoint(x, y, last); gDraft.innerHTML = ""; el("line", { x1: last[0], y1: last[1], x2: p[0], y2: p[1], stroke: "#1f6fa8", "stroke-width": 10, "stroke-opacity": .6 }, gDraft); const t = el("text", { x: (last[0] + p[0]) / 2 + 8 / vs, y: (last[1] + p[1]) / 2 - 8 / vs, "font-size": 13 / vs, fill: "#1f6fa8", "font-family": "JetBrains Mono, monospace" }, gDraft); t.textContent = (Math.hypot(p[0] - last[0], p[1] - last[1]) * P.pxToM).toFixed(2) + " m"; }
+  if (tool === "measure" && measureA) { gDraft.innerHTML = ""; el("line", { x1: measureA[0], y1: measureA[1], x2: x, y2: y, stroke: "#d0582e", "stroke-width": 2 / vs, "stroke-dasharray": `${6 / vs} ${4 / vs}` }, gDraft); }
+});
+svg.addEventListener("pointerup", ev => {
+  const [x, y] = toPlan(ev);
+  if (drag && drag.room) {
+    gDraft.innerHTML = "";
+    const r = [Math.min(drag.x0, snap(x)), Math.min(drag.y0, snap(y)), Math.max(drag.x0, snap(x)), Math.max(drag.y0, snap(y))];
+    if (r[2] - r[0] > 20 && r[3] - r[1] > 20) {
+      commit();
+      const target = sel && sel.kind === "room" && sel.addZone ? P.rooms.find(q => q.id === sel.id) : null;
+      if (target) target.rects.push(r);
+      else { const room = { id: uid(), name: "Pièce " + (P.rooms.length + 1), rects: [r], floor: "parquet", photo: null }; P.rooms.push(room); sel = { kind: "room", id: room.id, i: 0 }; }
+      if (sel) sel.addZone = false;
+      setTool("select"); changed();
+    }
+  }
+  const was = drag; drag = null; view2d.classList.toggle("pan", tool === "pan");
+  if (was && (was.move || was.end || was.corner)) { if (was.move && was.before === JSON.stringify(P)) undoStack.pop(); changed(); }
+});
+svg.addEventListener("dblclick", () => { if (tool === "wall") { draftWall = null; gDraft.innerHTML = ""; } });
+svg.addEventListener("contextmenu", e => e.preventDefault());
+svg.addEventListener("wheel", ev => { ev.preventDefault(); const [x, y] = toPlan(ev); const k = ev.deltaY < 0 ? 1.12 : 1 / 1.12; vs = Math.min(6, Math.max(.1, vs * k)); const r = svg.getBoundingClientRect(); vx = x - (ev.clientX - r.left) / vs; vy = y - (ev.clientY - r.top) / vs; applyView(); renderPlan(); }, { passive: false });
+const zoomBy = k => { const r = svg.getBoundingClientRect(), cx = vx + r.width / 2 / vs, cy = vy + r.height / 2 / vs; vs = Math.min(6, Math.max(.1, vs * k)); vx = cx - r.width / 2 / vs; vy = cy - r.height / 2 / vs; applyView(); renderPlan(); };
+document.getElementById("zIn").onclick = () => zoomBy(1.25); document.getElementById("zOut").onclick = () => zoomBy(.8); document.getElementById("zFit").onclick = () => { fitView(); renderPlan(); };
+function shiftRaw(raw, dx, dy) { const [k, ...a] = raw; return [k, ...a.map((v, i) => typeof v === "number" ? v + (i % 2 ? dy : dx) : v)]; }
+
+/* ================= properties panel ================= */
+const selBody = document.getElementById("selBody");
+function fieldNum(label, val, step, on) { const id = "f" + uid(); return [`<div class="field"><label for="${id}">${label}</label><input type="number" id="${id}" step="${step}" value="${val}"></div>`, () => document.getElementById(id).addEventListener("change", e => { commit(); on(+e.target.value); changed(); })]; }
+function renderSel() {
+  const binds = [];
+  const h = [];
+  const add = ([html, bind]) => { h.push(html); binds.push(bind); };
+  if (!sel) { selBody.className = "muted"; selBody.textContent = "Rien de sélectionné. Cliquez un mur, une pièce ou un meuble."; return; }
+  selBody.className = "";
+  if (sel.kind === "wall") {
+    const w = P.walls.find(x => x.id === sel.id); if (!w) { sel = null; return renderSel(); }
+    h.push(`<div class="field"><label for="wk">Type</label><select id="wk"><option value="ext">Mur extérieur</option><option value="int">Cloison</option></select></div>`);
+    h.push(`<p class="muted mono">Longueur ${(wallLen(w) * P.pxToM).toFixed(2)} m · ${w.holes.length} ouverture(s)</p>`);
+    binds.push(() => { const s = document.getElementById("wk"); s.value = w.kind; s.onchange = () => { commit(); w.kind = s.value; changed(); }; });
+  } else if (sel.kind === "hole") {
+    const w = P.walls.find(x => x.id === sel.wid), o = w && w.holes.find(x => x.id === sel.id); if (!o) { sel = null; return renderSel(); }
+    h.push(`<div class="field"><label for="hk">Ouverture</label><select id="hk"><option value="door">Porte</option><option value="window">Fenêtre</option><option value="bay">Baie vitrée</option></select></div>`);
+    add(fieldNum("Largeur (m)", (Math.abs(o.b - o.a) * P.pxToM).toFixed(2), .05, v => { const c = (o.a + o.b) / 2, half = v / P.pxToM / 2; o.a = Math.round(c - half); o.b = Math.round(c + half); }));
+    binds.push(() => { const s = document.getElementById("hk"); s.value = o.type; s.onchange = () => { commit(); o.type = s.value; changed(); }; });
+  } else if (sel.kind === "room") {
+    const r = P.rooms.find(x => x.id === sel.id); if (!r) { sel = null; return renderSel(); }
+    const area = r.rects.reduce((s, q) => s + (q[2] - q[0]) * (q[3] - q[1]), 0) * P.pxToM * P.pxToM;
+    h.push(`<div class="field"><label for="rn">Nom</label><input id="rn"></div>`);
+    h.push(`<div class="field"><label for="rf">Sol</label><select id="rf"><option value="parquet">Parquet</option><option value="carrelage">Carrelage</option><option value="terrasse">Terrasse / balcon</option></select></div>`);
+    h.push(`<div class="field"><label for="rp">Photo</label><select id="rp"><option value="">Aucune</option>${P.photos.map(p => `<option value="${p.id}"></option>`).join("")}</select></div>`);
+    h.push(`<p class="muted mono">${area.toFixed(1)} m² · ${r.rects.length} zone(s)</p><div class="row"><button class="btn" type="button" id="rz">Ajouter une zone (pièce en L)</button></div>`);
+    binds.push(() => {
+      const n = document.getElementById("rn"); n.value = r.name; n.onchange = () => { commit(); r.name = n.value || "Pièce"; changed(); };
+      const f = document.getElementById("rf"); f.value = r.floor; f.onchange = () => { commit(); r.floor = f.value; changed(); };
+      const p = document.getElementById("rp"); [...p.options].slice(1).forEach((o, i) => o.textContent = P.photos[i].name); p.value = r.photo || ""; p.onchange = () => { commit(); r.photo = p.value || null; changed(); };
+      document.getElementById("rz").onclick = () => { sel.addZone = true; setTool("room"); hint.textContent = "Tracez la zone supplémentaire de « " + r.name + " »."; };
+    });
+  } else if (sel.kind === "item") {
+    const it = P.items.find(x => x.id === sel.id); if (!it) { sel = null; return renderSel(); }
+    const c = CAT[it.type];
+    h.push(`<p style="margin:0 0 8px;font-weight:600">${it.type === "raw" ? (it.label || "Élément importé") : c.label}</p>`);
+    if (it.type !== "raw") {
+      add(fieldNum("Largeur (m)", it.w.toFixed(2), .05, v => it.w = Math.max(.1, v)));
+      if (c.kind === "rect") add(fieldNum("Profondeur (m)", it.d.toFixed(2), .05, v => it.d = Math.max(.1, v)));
+      add(fieldNum("Rotation (°)", it.rot || 0, 90, v => it.rot = ((v % 360) + 360) % 360));
+      h.push(`<div class="row"><button class="btn" type="button" id="ir">Tourner de 90°</button></div>`);
+      binds.push(() => document.getElementById("ir").onclick = () => { commit(); it.rot = ((it.rot || 0) + 90) % 360; changed(); });
+    }
+  }
+  h.push(`<div class="row" style="margin-top:10px"><button class="btn danger" type="button" id="del">Supprimer</button></div>`);
+  binds.push(() => document.getElementById("del").onclick = delSel);
+  selBody.innerHTML = h.join(""); binds.forEach(b => b());
+}
+function delSel() {
+  if (!sel) return; commit();
+  if (sel.kind === "wall") P.walls = P.walls.filter(w => w.id !== sel.id);
+  if (sel.kind === "hole") { const w = P.walls.find(x => x.id === sel.wid); if (w) w.holes = w.holes.filter(o => o.id !== sel.id); }
+  if (sel.kind === "room") P.rooms = P.rooms.filter(r => r.id !== sel.id);
+  if (sel.kind === "item") P.items = P.items.filter(i => i.id !== sel.id);
+  sel = null; changed();
+}
+
+/* palette */
+const pal = document.getElementById("palette");
+for (const [k, c] of Object.entries(CAT)) {
+  const b = document.createElement("button"); b.type = "button"; b.dataset.t = k; b.setAttribute("aria-pressed", String(k === itemType));
+  b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="${c.icon}"/></svg><span></span>`; b.querySelector("span").textContent = c.label;
+  b.onclick = () => { itemType = k; pal.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); setTool("item"); };
+  pal.appendChild(b);
+}
+
+/* photos */
+const photosEl = document.getElementById("photos");
+function renderPhotos() {
+  photosEl.innerHTML = "";
+  for (const p of P.photos) { const f = document.createElement("figure"); const i = document.createElement("img"); i.src = p.src; i.alt = p.name; i.loading = "lazy"; const c = document.createElement("figcaption"); c.textContent = p.name; f.append(i, c); f.onclick = () => openPhoto(p, p.name); f.style.cursor = "zoom-in"; photosEl.appendChild(f); }
+  document.getElementById("phCount").textContent = P.photos.length ? P.photos.length : "";
+}
+function shrink(file, max) {
+  return new Promise(ok => { const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); ok({ src: c.toDataURL("image/jpeg", .85), w: c.width, h: c.height }); }; im.src = r.result; }; r.readAsDataURL(file); });
+}
+document.getElementById("photoFiles").addEventListener("change", async e => {
+  commit();
+  for (const f of e.target.files) { const s = await shrink(f, 1400); P.photos.push({ id: uid(), name: f.name.replace(/\.[^.]+$/, "").slice(0, 40), src: s.src }); }
+  e.target.value = ""; changed();
+});
+document.getElementById("planFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return; const s = await shrink(f, 2000);
+  commit(); P.planImg = s.src; P.planSize = [s.w, s.h]; e.target.value = ""; changed(); fitView(); renderPlan();
+  document.getElementById("aiStatus").textContent = "Plan chargé. Lancez « Lire le plan avec Claude » ou tracez les murs vous-même.";
+});
+function openPhoto(p, name) { const d = document.getElementById("lightbox"); document.getElementById("lbImg").src = p.src; document.getElementById("lbName").textContent = name; d.showModal(); }
+
+/* ================= 3D preview ================= */
+let t3 = 0;
+function push3D() { clearTimeout(t3); t3 = setTimeout(() => { if (window.Dollhouse && window.THREE) Dollhouse.update(toListing(P)); }, 250); }
+function start3D() {
+  if (!window.Dollhouse || !window.THREE) return;
+  Dollhouse.open(document.getElementById("dh"), document.getElementById("dhLabels"), r => { const p = P.photos.find(x => x.id === r.photo); if (p) openPhoto(p, r.name); }, toListing(P));
+}
+
+/* ================= stats & render ================= */
+function renderStats() {
+  const area = P.rooms.filter(r => r.floor !== "terrasse").reduce((s, r) => s + r.rects.reduce((a, q) => a + (q[2] - q[0]) * (q[3] - q[1]), 0), 0) * P.pxToM * P.pxToM;
+  document.getElementById("stArea").textContent = Math.round(area);
+  document.getElementById("stRooms").textContent = P.rooms.length;
+  document.getElementById("stItems").textContent = P.items.length;
+  document.getElementById("scale").value = P.pxToM; document.getElementById("wallH").value = P.wallH;
+  document.getElementById("projName").value = P.name;
+}
+function renderAll(to3d = true) { renderPlan(); renderSel(); renderPhotos(); renderStats(); if (to3d) push3D(); }
+function changed() { save(); renderAll(true); }
+document.getElementById("scale").onchange = e => { commit(); P.pxToM = Math.max(.0005, +e.target.value); changed(); };
+document.getElementById("wallH").onchange = e => { commit(); P.wallH = Math.min(3, Math.max(.5, +e.target.value)); changed(); };
+document.getElementById("planOp").oninput = () => planImg.setAttribute("opacity", document.getElementById("planOp").value);
+document.getElementById("projName").onchange = e => { P.name = e.target.value; save(); };
+
+/* ================= dialogs ================= */
+function confirmBox(title, text, yes) { const d = document.getElementById("confirmDlg"); document.getElementById("cfTitle").textContent = title; document.getElementById("cfText").textContent = text; document.getElementById("cfYes").textContent = "Continuer"; document.getElementById("cfYes").onclick = () => { d.close(); yes(); }; document.getElementById("cfNo").onclick = () => d.close(); d.showModal(); }
+function askNumber(title, text, done) {
+  const d = document.getElementById("confirmDlg"); document.getElementById("cfTitle").textContent = title;
+  const t = document.getElementById("cfText"); t.textContent = text; const inp = document.createElement("input"); inp.type = "number"; inp.step = "0.01"; inp.id = "askNum"; inp.setAttribute("aria-label", "Longueur en mètres"); inp.style.cssText = "display:block;margin-top:10px;width:100%;background:var(--raise);border:1px solid var(--line);border-radius:7px;padding:8px"; t.appendChild(inp);
+  document.getElementById("cfYes").textContent = "Appliquer"; document.getElementById("cfYes").onclick = () => { d.close(); done(+inp.value); }; document.getElementById("cfNo").onclick = () => d.close(); d.showModal(); inp.focus();
+}
+const io = document.getElementById("ioDlg"), ioArea = document.getElementById("ioArea");
+let downloads = null;
+document.getElementById("exportBtn").onclick = () => {
+  document.getElementById("ioTitle").textContent = "Exporter le projet";
+  document.getElementById("ioText").textContent = "Le projet complet (plan, murs, pièces, meubles, photos). Gardez-le pour le rouvrir plus tard ou l'envoyer.";
+  ioArea.value = JSON.stringify(P); ioArea.readOnly = true;
+  document.getElementById("ioSave").hidden = !downloads; document.getElementById("ioCopy").hidden = false; document.getElementById("ioFileBtn").hidden = true;
+  document.getElementById("ioOk").textContent = "Fermer"; document.getElementById("ioOk").onclick = () => io.close(); io.showModal();
+};
+document.getElementById("importBtn").onclick = () => {
+  document.getElementById("ioTitle").textContent = "Importer un projet";
+  document.getElementById("ioText").textContent = "Collez un projet exporté, ou choisissez son fichier .json.";
+  ioArea.value = ""; ioArea.readOnly = false;
+  document.getElementById("ioSave").hidden = true; document.getElementById("ioCopy").hidden = true; document.getElementById("ioFileBtn").hidden = false;
+  document.getElementById("ioOk").textContent = "Importer";
+  document.getElementById("ioOk").onclick = () => { try { const p = JSON.parse(ioArea.value); if (!p.walls || !p.rooms) throw 0; commit(); P = p; sel = null; io.close(); changed(); fitView(); renderPlan(); start3D(); } catch (e) { document.getElementById("ioText").textContent = "Ce texte n'est pas un projet du Studio. Vérifiez qu'il a été copié en entier."; } };
+  io.showModal();
+};
+document.getElementById("ioFileBtn").onclick = () => document.getElementById("ioFile").click();
+document.getElementById("ioFile").onchange = async e => { const f = e.target.files[0]; if (f) ioArea.value = await f.text(); };
+document.getElementById("ioCopy").onclick = async () => { try { await navigator.clipboard.writeText(ioArea.value); document.getElementById("ioCopy").textContent = "Copié"; } catch (e) { ioArea.select(); } };
+document.getElementById("ioSave").onclick = async () => { try { await downloads.save({ filename: (P.name || "logement").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") + ".json", data: ioArea.value }); } catch (e) { /* declined */ } };
+document.getElementById("newBtn").onclick = () => confirmBox("Nouveau logement", "Le projet en cours sera remplacé. Exportez-le d'abord si vous voulez le garder.", () => { commit(); P = blankProject(); sel = null; changed(); fitView(); renderPlan(); start3D(); document.getElementById("aiStatus").textContent = "Commencez par déposer le plan du logement."; });
+document.getElementById("exampleBtn").onclick = () => confirmBox("Charger l'exemple", "Remplace le projet en cours par l'appartement de l'Alpe d'Huez.", () => { commit(); P = exampleProject(); sel = null; changed(); fitView(); renderPlan(); start3D(); });
+document.getElementById("undoBtn").onclick = undo;
+
+/* ================= Claude reads the plan ================= */
+let sample = null;
+const aiBtn = document.getElementById("aiBtn"), aiStatus = document.getElementById("aiStatus");
+aiBtn.onclick = async () => {
+  if (!sample) { aiStatus.textContent = "La lecture par Claude n'est pas disponible ici. Ouvrez le Studio dans Claude, ou tracez les murs à la main."; return; }
+  if (!P.planImg) { aiStatus.textContent = "Déposez d'abord une image du plan."; return; }
+  aiBtn.disabled = true; aiStatus.textContent = "Claude lit le plan… (30 à 90 secondes)";
+  try {
+    const blob = await (await fetch(P.planImg)).blob();
+    const [W, H] = P.planSize;
+    const prompt = `You are reading an apartment floor plan image of ${W}×${H} pixels. Return ONLY JSON in pixel coordinates of that image (origin top-left):
+{"metersPerPixel": number (estimate from door widths ~0.85 m, beds 1.4-1.6 m wide, or written dimensions/areas),
+ "walls": [{"x1":n,"y1":n,"x2":n,"y2":n,"kind":"ext"|"int","openings":[{"from":n,"to":n,"type":"door"|"window"|"bay"}]}],
+ "rooms": [{"name":"French room name as written on the plan","rect":[x1,y1,x2,y2],"floor":"parquet"|"carrelage"|"terrasse"}],
+ "furniture": [{"type": one of ${Object.keys(CAT).join("|")}, "x":centerX,"y":centerY,"w_m":width meters,"d_m":depth meters,"rot":0|90|180|270}]}
+Rules: walls are axis-aligned (x1==x2 or y1==y2), follow wall centerlines, split a wall where it changes direction. "from"/"to" are along the wall's axis in absolute pixels (x for horizontal walls, y for vertical). Exterior walls bound the apartment; balconies/terraces are rooms with floor "terrasse" and no walls. Use "carrelage" for bathrooms, shower rooms, WC. Include furniture drawn on the plan. Be precise.`;
+    const res = await sample.json(prompt, { images: [blob], modelTier: "complex" });
+    commit();
+    P.pxToM = +res.metersPerPixel > 0 ? +res.metersPerPixel : P.pxToM;
+    P.walls = (res.walls || []).map(w => ({ id: uid(), x1: Math.round(w.x1), y1: Math.round(w.y1), x2: Math.round(w.x2), y2: Math.round(w.y2), kind: w.kind === "ext" ? "ext" : "int", holes: (w.openings || []).map(o => ({ id: uid(), a: Math.round(o.from), b: Math.round(o.to), type: ["door", "window", "bay"].includes(o.type) ? o.type : "door" })) }));
+    P.rooms = (res.rooms || []).filter(r => r.rect && r.rect.length === 4).map(r => ({ id: uid(), name: String(r.name || "Pièce").slice(0, 40), rects: [r.rect.map(Math.round)], floor: ["parquet", "carrelage", "terrasse"].includes(r.floor) ? r.floor : "parquet", photo: null }));
+    P.items = (res.furniture || []).filter(f => CAT[f.type]).map(f => ({ id: uid(), type: f.type, x: Math.round(f.x), y: Math.round(f.y), w: +f.w_m || CAT[f.type].w, d: +f.d_m || CAT[f.type].d || CAT[f.type].w, rot: [0, 90, 180, 270].includes(+f.rot) ? +f.rot : 0, ...(CAT[f.type].elev ? { elev: CAT[f.type].elev } : {}) }));
+    P.extraFloor = []; P.panels = [];
+    sel = null; changed(); start3D();
+    aiStatus.textContent = `Claude a trouvé ${P.walls.length} murs, ${P.rooms.length} pièces et ${P.items.length} meubles. Vérifiez et corrigez à la souris ; Annuler revient en arrière.`;
+  } catch (e) {
+    aiStatus.textContent = e && e.code === "not_granted" ? "Vous avez refusé l'accès à Claude pour cette page. Tracez les murs à la main." : e && e.code === "rate_limited" ? "Claude est très sollicité. Réessayez dans une minute." : "Claude n'a pas pu lire ce plan. Essayez une image plus nette, ou tracez les murs à la main.";
+  } finally { aiBtn.disabled = false; }
+};
+
+/* ================= keyboard & view ================= */
+addEventListener("keydown", e => {
+  if (e.target.closest("input, select, textarea, dialog")) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); return; }
+  if (e.key === " ") { spaceDown = true; view2d.classList.add("pan"); e.preventDefault(); return; }
+  if (e.key === "Escape") { if (draftWall) { draftWall = null; gDraft.innerHTML = ""; } else setTool("select"); return; }
+  if ((e.key === "Delete" || e.key === "Backspace") && sel) { e.preventDefault(); delSel(); return; }
+  if (e.key.toLowerCase() === "r" && sel && sel.kind === "item") { const it = P.items.find(i => i.id === sel.id); if (it && it.type !== "raw") { commit(); it.rot = ((it.rot || 0) + 90) % 360; changed(); } return; }
+  const map = { v: "select", h: "pan", w: "wall", d: "door", f: "window", b: "bay", r: "room", m: "item", c: "measure" };
+  if (map[e.key.toLowerCase()]) setTool(map[e.key.toLowerCase()]);
+});
+addEventListener("keyup", e => { if (e.key === " ") { spaceDown = false; view2d.classList.toggle("pan", tool === "pan"); } });
+document.querySelectorAll(".tool").forEach(b => b.onclick = () => setTool(b.dataset.tool));
+document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[data-view]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  const st = document.getElementById("stage"); st.classList.remove("v2d", "v3d"); if (b.dataset.view !== "both") st.classList.add(b.dataset.view);
+  setTimeout(() => { Dollhouse.resize(); fitView(); renderPlan(); }, 30);
+});
+new ResizeObserver(() => { if (window.Dollhouse) Dollhouse.resize(); }).observe(document.getElementById("view3d"));
+
+/* wall kind selector lives in the selection panel when the wall tool is active */
+const origSetTool = setTool;
+setTool = function (t) { origSetTool(t); if (t === "wall" && !sel) { selBody.className = ""; selBody.innerHTML = `<div class="field"><label for="wallKind">Nouveau mur</label><select id="wallKind"><option value="ext">Mur extérieur</option><option value="int" selected>Cloison</option></select></div>`; } };
+
+/* ================= boot ================= */
+P = load() || exampleProject();
+renderAll(false); setTool("select");
+requestAnimationFrame(() => { fitView(); renderPlan(); start3D(); });
+(async () => {
+  if (!window.claude || !claude.use) return;
+  sample = await claude.use("sample");
+  downloads = await claude.use("downloads");
+  if (!sample) aiBtn.title = "Disponible quand le Studio est ouvert dans Claude";
+})();
+window.__studio = { get P() { return P; }, toListing };
+</script>
