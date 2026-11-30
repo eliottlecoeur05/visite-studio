@@ -219,6 +219,7 @@ const CAT = {
   counter:    { label: "Plan cuisine", kind: "rect", w: 2.4, d: .62, icon: "M3 9h18v8H3zM7 12h3" },
   sideboard:  { label: "Buffet", kind: "rect", w: 1.4, d: .45, icon: "M4 9h16v7H4z" },
   skiBench:   { label: "Banc à skis", kind: "rect", w: 1.2, d: .4, icon: "M4 10h16v3H4zM6 13v5M18 13v5M8 18h3M13 18h3" },
+  dresser:    { label: "Commode", kind: "rect", w: .8, d: .5, icon: "M5 5h14v15H5zM5 10h14M5 15h14M11 7.5h2M11 12.5h2M11 17.5h2" },
   closet:     { label: "Placard", kind: "rect", w: 1.2, d: .6, icon: "M6 4h12v16H6zM12 4v16" },
   rug:        { label: "Tapis", kind: "rect", w: 2.0, d: 1.4, icon: "M4 7h16v10H4z" },
   bath:       { label: "Baignoire", kind: "rect", w: 1.7, d: .75, icon: "M3 10h18v6a3 3 0 01-3 3H6a3 3 0 01-3-3z" },
@@ -361,11 +362,12 @@ function renderPlan() {
     el("line", { x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2, stroke: on ? "#1f6fa8" : "#26313a", "stroke-width": Math.max(t, 4 / vs), "stroke-linecap": "square", "data-k": "wall", "data-id": w.id }, gWalls);
     const h = isH(w);
     for (const o of w.holes) {
-      const col = o.type === "door" ? "#e9ecee" : "#cfe9f7";
+      const col = o.type === "door" || o.type === "slide" ? "#e9ecee" : "#cfe9f7";
       const oon = sel && sel.kind === "hole" && sel.id === o.id;
       const [ax, ay, bx, by] = h ? [o.a, w.y1, o.b, w.y1] : [w.x1, o.a, w.x1, o.b];
       el("line", { x1: ax, y1: ay, x2: bx, y2: by, stroke: oon ? "#1f9bdc" : col, "stroke-width": Math.max(t, 4 / vs) + 1, "data-k": "hole", "data-id": o.id, "data-w": w.id }, gWalls);
-      if (o.type !== "door") el("line", { x1: ax, y1: ay, x2: bx, y2: by, stroke: "#5d97b8", "stroke-width": 1.5 / vs, "pointer-events": "none" }, gWalls);
+      if (o.type === "slide") { const d = 6; el("line", { x1: h ? ax : ax - d, y1: h ? ay - d : ay, x2: h ? bx + (bx - ax) * .9 : bx - d, y2: h ? by - d : by + (by - ay) * .9, stroke: "#8a9aa5", "stroke-width": 2 / vs, "pointer-events": "none" }, gWalls); }
+      else if (o.type !== "door") el("line", { x1: ax, y1: ay, x2: bx, y2: by, stroke: "#5d97b8", "stroke-width": 1.5 / vs, "pointer-events": "none" }, gWalls);
       else { const L = Math.abs(o.b - o.a); el("path", { d: h ? `M${ax} ${ay} l0 ${-L} A${L} ${L} 0 0 1 ${bx} ${by}` : `M${ax} ${ay} l${L} 0 A${L} ${L} 0 0 1 ${bx} ${by}`, fill: "none", stroke: "#8a9aa5", "stroke-width": 1 / vs, "pointer-events": "none" }, gWalls); }
     }
     if (on) for (const [end, x, y] of [["1", w.x1, w.y1], ["2", w.x2, w.y2]]) el("circle", { cx: x, cy: y, r: 7 / vs, fill: "#fff", stroke: "#1f6fa8", "stroke-width": 2 / vs, "data-k": "end", "data-id": w.id, "data-end": end, style: "cursor:move" }, gHandles);
@@ -497,7 +499,7 @@ function renderSel() {
     binds.push(() => { const s = document.getElementById("wk"); s.value = w.kind; s.onchange = () => { commit(); w.kind = s.value; changed(); }; });
   } else if (sel.kind === "hole") {
     const w = P.walls.find(x => x.id === sel.wid), o = w && w.holes.find(x => x.id === sel.id); if (!o) { sel = null; return renderSel(); }
-    h.push(`<div class="field"><label for="hk">Ouverture</label><select id="hk"><option value="door">Porte</option><option value="window">Fenêtre</option><option value="bay">Baie vitrée</option></select></div>`);
+    h.push(`<div class="field"><label for="hk">Ouverture</label><select id="hk"><option value="door">Porte</option><option value="slide">Porte coulissante</option><option value="window">Fenêtre</option><option value="bay">Baie vitrée</option></select></div>`);
     add(fieldNum("Largeur (m)", (Math.abs(o.b - o.a) * P.pxToM).toFixed(2), .05, v => { const c = (o.a + o.b) / 2, half = v / P.pxToM / 2; o.a = Math.round(c - half); o.b = Math.round(c + half); }));
     binds.push(() => { const s = document.getElementById("hk"); s.value = o.type; s.onchange = () => { commit(); o.type = s.value; changed(); }; });
   } else if (sel.kind === "room") {
@@ -645,7 +647,7 @@ Rules: walls are axis-aligned (x1==x2 or y1==y2), follow wall centerlines, split
     const res = await sample.json(prompt, { images: [blob], modelTier: "complex" });
     commit();
     P.pxToM = +res.metersPerPixel > 0 ? +res.metersPerPixel : P.pxToM;
-    P.walls = (res.walls || []).map(w => ({ id: uid(), x1: Math.round(w.x1), y1: Math.round(w.y1), x2: Math.round(w.x2), y2: Math.round(w.y2), kind: w.kind === "ext" ? "ext" : "int", holes: (w.openings || []).map(o => ({ id: uid(), a: Math.round(o.from), b: Math.round(o.to), type: ["door", "window", "bay"].includes(o.type) ? o.type : "door" })) }));
+    P.walls = (res.walls || []).map(w => ({ id: uid(), x1: Math.round(w.x1), y1: Math.round(w.y1), x2: Math.round(w.x2), y2: Math.round(w.y2), kind: w.kind === "ext" ? "ext" : "int", holes: (w.openings || []).map(o => ({ id: uid(), a: Math.round(o.from), b: Math.round(o.to), type: ["door", "slide", "window", "bay"].includes(o.type) ? o.type : "door" })) }));
     P.rooms = (res.rooms || []).filter(r => r.rect && r.rect.length === 4).map(r => ({ id: uid(), name: String(r.name || "Pièce").slice(0, 40), rects: [r.rect.map(Math.round)], floor: ["parquet", "carrelage", "terrasse"].includes(r.floor) ? r.floor : "parquet", photo: null }));
     P.items = (res.furniture || []).filter(f => CAT[f.type]).map(f => ({ id: uid(), type: f.type, x: Math.round(f.x), y: Math.round(f.y), w: +f.w_m || CAT[f.type].w, d: +f.d_m || CAT[f.type].d || CAT[f.type].w, rot: [0, 90, 180, 270].includes(+f.rot) ? +f.rot : 0, ...(CAT[f.type].elev ? { elev: CAT[f.type].elev } : {}) }));
     P.extraFloor = []; P.panels = [];

@@ -17,7 +17,7 @@ const DEFAULT_LISTING = {
     [15, 455, 110, 455, "ext", []],
     [110, 455, 110, 805, "ext", [[495, 575, "door"]]],
     [15, 265, 460, 265, "int", []],
-    [460, 265, 460, 450, "int", [[345, 420, "door"]]],   // cabine élargie, couloir plus étroit
+    [460, 265, 460, 450, "int", [[272, 352, "slide"]]],   // cabine élargie, couloir plus étroit
     [110, 585, 325, 585, "int", [[195, 305, "door"]]],
     [325, 585, 325, 660, "int", []],
     [110, 660, 325, 660, "int", []],
@@ -47,7 +47,7 @@ const DEFAULT_LISTING = {
     ["table", 470, 105, 660, 185], ["sofa", 740, 25, 1005, 100, 0], ["rug", 760, 110, 1000, 250],
     ["coffeeTable", 870, 165, 48], ["armchair", 710, 245, 40], ["armchair", 1000, 235, -40],
     ["sideboard", 1040, 300, 1100, 312],
-    ["bunk", 35, 278, 145, 440], ["closet", 130, 450, 460, 497], ["skiBench", 597, 328, 636, 437],
+    ["bunk", 35, 278, 145, 440], ["dresser", 400, 362, 454, 442], ["closet", 130, 450, 460, 497], ["skiBench", 597, 328, 636, 437],
     ["bed", 780, 320, 970, 468, 0], ["bed", 780, 543, 970, 692, 0], ["closet", 650, 745, 790, 800],
     ["nightstand", 745, 322], ["nightstand", 985, 322], ["nightstand", 745, 545], ["nightstand", 985, 545],
     ["bath", 135, 672, 285, 800], ["model", "toilet", 305, 775, 180, .42], ["vanity", 330, 660, 460, 690],
@@ -148,6 +148,7 @@ function buildWall([x1, y1, x2, y2, kind, holes]) {
   for (const [s, e, type] of hs) {
     seg(cur, s, 0, H);
     if (type === "door") { addDoor(horiz, s, e, horiz ? y1 : x1); }
+    else if (type === "slide") { addSlide(horiz, s, e, horiz ? y1 : x1, t); }
     else if (type === "bay") { addGlass(horiz, s, e, horiz ? y1 : x1, 0.02, H); }
     else { seg(s, e, 0, 0.9); addGlass(horiz, s, e, horiz ? y1 : x1, 0.9, H); }
     cur = e;
@@ -158,6 +159,12 @@ function addGlass(horiz, s, e, at, y0, y1) {
   const len = (e - s) * M, mid = (s + e) / 2, h = y1 - y0;
   if (horiz) { box(len, h, 0.02, MAT.glass, X(mid), y0 + h / 2, Z(at)).castShadow = false; box(len, 0.05, 0.08, MAT.wood, X(mid), y0, Z(at)); }
   else { box(0.02, h, len, MAT.glass, X(at), y0 + h / 2, Z(mid)).castShadow = false; box(0.08, 0.05, len, MAT.wood, X(at), y0, Z(mid)); }
+}
+/* porte coulissante : vantail ouvert, glissé le long du mur côté x/y positif, avec son rail */
+function addSlide(horiz, s, e, at, t) {
+  const len = (e - s) * M, h = LISTING.wallH - .02, off = t / 2 + .03, c0 = (e + (e - s) * .45);
+  if (horiz) { box(len * 1.05, h, .035, MAT.wood, X(c0), h / 2, Z(at) + off); box(len * 2.1, .04, .05, MAT.metal, X(e), h - .02, Z(at) + off); }
+  else { box(.035, h, len * 1.05, MAT.wood, X(at) + off, h / 2, Z(c0)); box(.05, .04, len * 2.1, MAT.metal, X(at) + off, h - .02, Z(e)); }
 }
 function addDoor(horiz, s, e, at) {
   const len = (e - s) * M * .95, pivot = new THREE.Group();
@@ -230,6 +237,14 @@ const F = {
       }
     }
   },
+  // placard bas à tiroirs (commode), façade vers la pièce ; s'oriente sur son grand côté
+  dresser(x1, y1, x2, y2) {
+    const vert = (y2 - y1) > (x2 - x1), L = (vert ? y2 - y1 : x2 - x1) * M, D = (vert ? x2 - x1 : y2 - y1) * M, h = .95;
+    const g = new THREE.Group(); g.position.set(X((x1 + x2) / 2), 0, Z((y1 + y2) / 2)); g.rotation.y = vert ? -Math.PI / 2 : 0; root.add(g);
+    box(L, h, D, MAT.larch, 0, h / 2, 0, g);
+    for (let i = 0; i < 4; i++) { const y = .12 + i * .21; box(L - .06, .17, .012, MAT.larch, 0, y + .085, D / 2 + .006, g); box(.14, .02, .02, MAT.black, 0, y + .12, D / 2 + .02, g); }
+    box(L + .02, .025, D + .02, MAT.darkWood, 0, h + .012, 0, g);
+  },
   closet(x1, y1, x2, y2) { const h = LISTING.wallH - .03; box((x2 - x1) * M, h, (y2 - y1) * M, MAT.larch, X((x1 + x2) / 2), h / 2, Z((y1 + y2) / 2)); },
   bed(x1, y1, x2, y2) {
     const w = (x2 - x1) * M, d = (y2 - y1) * M, cx = X((x1 + x2) / 2), cz = Z((y1 + y2) / 2);
@@ -272,7 +287,7 @@ function bakeAO() {
   const g = c.getContext("2d"); g.scale(.5, .5); g.fillStyle = "#000"; g.fillRect(0, 0, W, Hh);
   const soft = (blur, alpha, draw) => { g.save(); g.shadowColor = `rgba(255,255,255,${alpha})`; g.shadowBlur = blur; g.shadowOffsetX = 2000; /* device px: the canvas is drawn at half scale */ g.translate(-4000, 0); g.fillStyle = g.strokeStyle = "#fff"; draw(); g.restore(); };
   soft(26, .55, () => { g.lineWidth = 16; for (const [x1, y1, x2, y2] of LISTING.walls) { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); } });
-  soft(18, .45, () => { for (const f of LISTING.furniture) { const [k, a, b, c2, d] = f; if (["kitchen", "table", "sofa", "bunk", "closet", "skiBench", "bed", "bath", "vanity", "sideboard"].includes(k)) g.fillRect(a, b, c2 - a, d - b); else if (k === "armchair") g.fillRect(a - 40, b - 40, 80, 80); } });
+  soft(18, .45, () => { for (const f of LISTING.furniture) { const [k, a, b, c2, d] = f; if (["kitchen", "table", "sofa", "bunk", "closet", "skiBench", "dresser", "bed", "bath", "vanity", "sideboard"].includes(k)) g.fillRect(a, b, c2 - a, d - b); else if (k === "armchair") g.fillRect(a - 40, b - 40, 80, 80); } });
   const t = new THREE.CanvasTexture(c);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(W * M, Hh * M), new THREE.MeshBasicMaterial({ color: 0x1a1208, alphaMap: t, transparent: true, opacity: .75, depthWrite: false }));
   m.rotation.x = -Math.PI / 2; m.position.set(X(W / 2), .03, Z(Hh / 2)); root.add(m);
