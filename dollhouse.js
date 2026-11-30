@@ -6,17 +6,17 @@ const DEFAULT_LISTING = {
   planSize: [1460, 830],
   pxToM: 0.009,              // 72 m² ≈ 1 100 × 800 px sur le plan
   wallH: 1.45,           // murs coupés à mi-hauteur, comme une maquette d'architecte
-  floor: [[15, 15, 1115, 455], [110, 455, 1115, 805]],
+  floor: [[-35, 15, 1115, 455], [110, 455, 1115, 805]],
   exterior: 22, interior: 12,
   walls: [
     // [x1, y1, x2, y2, épaisseur ('ext'|'int'), ouvertures [début, fin, 'door'|'window'|'bay'] le long du mur]
-    [15, 15, 1115, 15, "ext", [[420, 560, "window"], [760, 980, "window"]]],
+    [-35, 15, 1115, 15, "ext", [[420, 560, "window"], [760, 980, "window"]]],
     [1115, 15, 1115, 805, "ext", [[45, 285, "bay"], [345, 520, "bay"], [585, 735, "window"]]],
     [110, 805, 1115, 805, "ext", [[820, 960, "window"]]],
-    [15, 15, 15, 455, "ext", [[290, 410, "window"]]],
-    [15, 455, 110, 455, "ext", []],
+    [-35, 15, -35, 455, "ext", [[290, 410, "window"]]],   // mur ouest reculé de 45 cm
+    [-35, 455, 110, 455, "ext", []],
     [110, 455, 110, 805, "ext", [[495, 575, "door"]]],
-    [15, 265, 460, 265, "int", []],
+    [-35, 265, 460, 265, "int", []],
     [460, 265, 460, 450, "int", [[272, 352, "slide"]]],   // cabine élargie, couloir plus étroit
     [110, 585, 325, 585, "int", [[195, 305, "door"]]],
     [325, 585, 325, 660, "int", []],
@@ -30,9 +30,9 @@ const DEFAULT_LISTING = {
   ],
   tiles: [[110, 585, 325, 660], [110, 660, 480, 805], [480, 640, 640, 805]],
   rooms: [
-    { name: "Séjour & cuisine", scene: "sejour", rects: [[460, 15, 1115, 315], [15, 15, 460, 265], [460, 315, 555, 445]], label: [760, 300] },
+    { name: "Séjour & cuisine", scene: "sejour", rects: [[460, 15, 1115, 315], [-35, 15, 460, 265], [460, 315, 555, 445]], label: [760, 300] },
     { name: "Entrée", scene: "entree", rects: [[110, 445, 640, 585], [325, 585, 640, 640], [555, 315, 640, 445]], label: [470, 520] },
-    { name: "Cabine montagne", scene: "cabine", rects: [[15, 265, 460, 445]], label: [300, 355] },
+    { name: "Cabine montagne", scene: "cabine", rects: [[-35, 265, 460, 445]], label: [260, 355] },
     { name: "Chambre 1", scene: null, rects: [[640, 315, 1115, 537]], label: [880, 430] },
     { name: "Chambre parentale", scene: "chambre", rects: [[640, 537, 1115, 805]], label: [880, 650] },
     { name: "Salle de bain", scene: "sdb", rects: [[110, 660, 480, 805]], label: [300, 735] },
@@ -41,23 +41,23 @@ const DEFAULT_LISTING = {
     { name: "Terrasse", scene: "terrasse", rects: [[1137, 15, 1430, 480]], label: [1285, 250] },
   ],
   balcony: { rect: [1137, 15, 1430, 480], parapet: 1.0 },
-  panels: [[560, 15, 1110, 15, 1], [15, 30, 15, 255, 1]],   // lambris bois : segment de mur + côté (1 = vers l'intérieur)
+  panels: [[560, 15, 1110, 15, 1], [-35, 30, -35, 255, 1]],   // lambris bois : segment de mur + côté (1 = vers l'intérieur)
   furniture: [
-    ["kitchen", 15, 15, 105, 265, 105, 210, 380, 265],
+    ["kitchen", -35, 15, 55, 265, 55, 210, 380, 265],
     // cuisine : hotte + 2 placards muraux au-dessus de la plaque, évier + placards muraux face à l'entrée de la cuisine
     ["model", "hoodModern", 242, 248, 180, .62, 1.0], ["wallCabinet", 120, 235, 205, 265], ["wallCabinet", 280, 235, 365, 265],
-    ["sink", 60, 150, 90], ["wallCabinet", 15, 105, 45, 215],
+    ["sink", 10, 150, 90], ["wallCabinet", -35, 105, -5, 215],
     ["table", 340, 80, 540, 160, 3, "right"], ["sofa", 740, 25, 1005, 100, 0], ["rug", 760, 110, 1000, 250],
     ["coffeeTable", 870, 165, 48], ["armchair", 710, 245, 40], ["armchair", 1000, 235, -40],
     ["sideboard", 1040, 300, 1100, 312],
-    ["bunk", 35, 278, 145, 440], ["dresser", 400, 362, 454, 442], ["closet", 130, 450, 460, 497], ["skiBench", 597, 328, 636, 437],
+    ["bunk", -15, 278, 95, 440], ["dresser", 400, 362, 454, 442], ["closet", 130, 450, 460, 497], ["skiBench", 597, 328, 636, 437],
     ["bed", 780, 320, 970, 468, 0], ["bed", 780, 543, 970, 692, 0], ["closet", 650, 745, 790, 800],
     ["nightstand", 745, 322], ["nightstand", 985, 322], ["nightstand", 745, 545], ["nightstand", 985, 545],
     ["bath", 135, 672, 285, 800], ["model", "toilet", 305, 775, 180, .42], ["vanity", 330, 660, 460, 690],
     ["model", "toilet", 250, 605, 0, .42], ["shower", 490, 715, 635, 800], ["vanity", 560, 645, 635, 672],
     ["adirondack", 1220, 120, 200], ["adirondack", 1330, 120, 160], ["model", "pottedPlant", 1395, 440, 0, .55],
     ["model", "pottedPlant", 1080, 45, 0, .45], ["model", "lampRoundFloor", 1070, 225, 0, .38],
-    ["model", "books", 1070, 306, 0, .32, .56], ["model", "kitchenCoffeeMachine", 62, 235, 90, .28, .9],
+    ["model", "books", 1070, 306, 0, .32, .56], ["model", "kitchenCoffeeMachine", 12, 235, 90, .28, .9],
     ["model", "lampRoundTable", 745, 344, 0, .26, .45], ["model", "lampRoundTable", 985, 344, 0, .26, .45],
     ["model", "lampRoundTable", 745, 567, 0, .26, .45], ["model", "lampRoundTable", 985, 567, 0, .26, .45],
     ["model", "plantSmall2", 600, 660, 0, .22, .85],
@@ -199,7 +199,7 @@ const F = {
     const w = (x2 - x1) * M, d = (y2 - y1) * M, cx = X((x1 + x2) / 2), cz = Z((y1 + y2) / 2);
     box(w, .05, d, MAT.wood, cx, .75, cz);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(.05, .73, .05, MAT.black, cx + sx * (w / 2 - .08), .365, cz + sz * (d / 2 - .08));
-    for (let i = 0; i < perSide; i++) for (const sz of [-1, 1]) chair(cx - w / 2 + w * (i + .5) / perSide, cz + sz * (d / 2 + .25), sz > 0 ? Math.PI : 0);
+    for (let i = 0; i < perSide; i++) for (const sz of [-1, 1]) chair(cx - w / 2 + w * (i + .5) / perSide, cz + sz * (d / 2 + .2), sz > 0 ? Math.PI : 0);
     if (ends === "both" || ends === "left") chair(cx - w / 2 - .3, cz, Math.PI / 2);
     if (ends === "both" || ends === "right") chair(cx + w / 2 + .3, cz, -Math.PI / 2);
   },
@@ -299,7 +299,7 @@ const F = {
   },
   plant(x, y) { cyl(.2, .4, MAT.pot, X(x), .2, Z(y)); const s = new THREE.Mesh(new THREE.ConeGeometry(.35, 1.3, 8), mat(0x37613a)); s.position.set(X(x), 1.05, Z(y)); s.castShadow = true; root.add(s); },
 };
-function chair(x, z, ry) { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; root.add(g); box(.42, .05, .42, MAT.black, 0, .45, 0, g); box(.42, .42, .05, MAT.black, 0, .68, -.2, g); for (const a of [-1, 1]) for (const b of [-1, 1]) box(.035, .45, .035, MAT.wood, a * .17, .225, b * .17, g); }
+function chair(x, z, ry) { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; root.add(g); box(.38, .045, .38, MAT.black, 0, .45, 0, g); box(.38, .38, .045, MAT.black, 0, .66, -.18, g); for (const a of [-1, 1]) for (const b of [-1, 1]) box(.03, .45, .03, MAT.wood, a * .155, .225, b * .155, g); }
 
 /* ---------- baked contact shadows: darken the floor along walls and under furniture ---------- */
 function bakeAO() {
