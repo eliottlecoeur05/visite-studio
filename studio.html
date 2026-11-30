@@ -258,10 +258,11 @@ function exampleProject() {
     if (k === "model") { const [name, x, y, rot, w, elev] = a; const t = Object.keys(CAT).find(c => CAT[c].model === name); if (t) p.items.push({ id: uid(), type: t, x, y, rot: rot || 0, w, elev: elev || CAT[t].elev || 0 }); else p.items.push({ id: uid(), type: "raw", raw: f, bbox: [x - 15, y - 15, x + 15, y + 15] }); }
     else if (k === "kitchen") { const xs = [a[0], a[2], a[4], a[6]], ys = [a[1], a[3], a[5], a[7]]; p.items.push({ id: uid(), type: "raw", raw: f, bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], label: "Cuisine" }); }
     else if (k === "rotated" && CAT[a[3][0]] && CAT[a[3][0]].kind === "rect") { const [rot, cx, cy, [t, x1, y1, x2, y2]] = a; p.items.push({ id: uid(), type: t, x: cx, y: cy, w: (x2 - x1) * L.pxToM, d: (y2 - y1) * L.pxToM, rot }); }
-    else if (CAT[k] && CAT[k].kind === "rect") { const [x1, y1, x2, y2] = a; p.items.push({ id: uid(), type: k, x: (x1 + x2) / 2, y: (y1 + y2) / 2, w: (x2 - x1) * L.pxToM, d: (y2 - y1) * L.pxToM, rot: 0 }); }
+    else if (CAT[k] && CAT[k].kind === "rect") { const [x1, y1, x2, y2, ...opts] = a; p.items.push({ id: uid(), type: k, x: (x1 + x2) / 2, y: (y1 + y2) / 2, w: (x2 - x1) * L.pxToM, d: (y2 - y1) * L.pxToM, rot: 0, ...(opts.length ? { opts } : {}) }); }
     else if (k === "coffeeTable") p.items.push({ id: uid(), type: k, x: a[0], y: a[1], w: a[2] * 2 * L.pxToM, d: a[2] * 2 * L.pxToM, rot: 0 });
     else if (k === "nightstand") p.items.push({ id: uid(), type: k, x: a[0], y: a[1] + .2 / L.pxToM, w: .4, d: .35, rot: 0 });
     else if (CAT[k]) p.items.push({ id: uid(), type: k, x: a[0], y: a[1], w: CAT[k].w, d: CAT[k].d, rot: a[2] || 0 });
+    else if (k !== "rotated") { const lab = { sink: "Évier", wallCabinet: "Placard mural" }[k]; const r = typeof a[3] === "number" && typeof a[2] === "number" && a[2] > a[0] && a[3] > a[1]; p.items.push({ id: uid(), type: "raw", raw: f, bbox: r ? [a[0], a[1], a[2], a[3]] : [a[0] - 15, a[1] - 15, a[0] + 15, a[1] + 15], ...(lab ? { label: lab } : {}) }); }
   }
   return p;
 }
@@ -285,7 +286,7 @@ function toListing(p) {
       const hw = (turned ? it.d : it.w) / m / 2, hd = (turned ? it.w : it.d) / m / 2;
       // engine draws the piece unrotated around the centre; the wrapper turns it
       const w0 = it.w / m / 2, d0 = it.d / m / 2;
-      piece = [eng, it.x - w0, it.y - d0, it.x + w0, it.y + d0];
+      piece = [eng, it.x - w0, it.y - d0, it.x + w0, it.y + d0, ...(it.opts || [])];
       if (it.rot % 360) { R.push(["rotated", it.rot, it.x, it.y, piece]); continue; }
     } else if (c.kind === "model") piece = ["model", c.model, it.x, it.y, it.rot || 0, it.w, it.elev || c.elev || 0];
     else if (it.type === "coffeeTable") piece = ["coffeeTable", it.x, it.y, it.w / m / 2];

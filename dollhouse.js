@@ -44,7 +44,10 @@ const DEFAULT_LISTING = {
   panels: [[560, 15, 1110, 15, 1], [15, 30, 15, 255, 1]],   // lambris bois : segment de mur + côté (1 = vers l'intérieur)
   furniture: [
     ["kitchen", 15, 15, 105, 265, 105, 210, 380, 265],
-    ["table", 470, 105, 660, 185], ["sofa", 740, 25, 1005, 100, 0], ["rug", 760, 110, 1000, 250],
+    // cuisine : hotte + 2 placards muraux au-dessus de la plaque, évier + placards muraux face à l'entrée de la cuisine
+    ["model", "hoodModern", 242, 248, 180, .62, 1.0], ["wallCabinet", 120, 235, 205, 265], ["wallCabinet", 280, 235, 365, 265],
+    ["sink", 60, 150, 90], ["wallCabinet", 15, 105, 45, 215],
+    ["table", 340, 80, 540, 160, 3, "right"], ["sofa", 740, 25, 1005, 100, 0], ["rug", 760, 110, 1000, 250],
     ["coffeeTable", 870, 165, 48], ["armchair", 710, 245, 40], ["armchair", 1000, 235, -40],
     ["sideboard", 1040, 300, 1100, 312],
     ["bunk", 35, 278, 145, 440], ["dresser", 400, 362, 454, 442], ["closet", 130, 450, 460, 497], ["skiBench", 597, 328, 636, 437],
@@ -54,7 +57,7 @@ const DEFAULT_LISTING = {
     ["model", "toilet", 250, 605, 0, .42], ["shower", 490, 715, 635, 800], ["vanity", 560, 645, 635, 672],
     ["adirondack", 1220, 120, 200], ["adirondack", 1330, 120, 160], ["model", "pottedPlant", 1395, 440, 0, .55],
     ["model", "pottedPlant", 1080, 45, 0, .45], ["model", "lampRoundFloor", 1070, 225, 0, .38],
-    ["model", "books", 1070, 306, 0, .32, .56], ["model", "kitchenCoffeeMachine", 62, 120, 90, .28, .9],
+    ["model", "books", 1070, 306, 0, .32, .56], ["model", "kitchenCoffeeMachine", 62, 235, 90, .28, .9],
     ["model", "lampRoundTable", 745, 344, 0, .26, .45], ["model", "lampRoundTable", 985, 344, 0, .26, .45],
     ["model", "lampRoundTable", 745, 567, 0, .26, .45], ["model", "lampRoundTable", 985, 567, 0, .26, .45],
     ["model", "plantSmall2", 600, 660, 0, .22, .85],
@@ -191,12 +194,29 @@ const F = {
     box((x2 - x1) * M, LISTING.wallH - .03, 0.62, MAT.larch, X((x1 + x2) / 2), (LISTING.wallH - .03) / 2, Z(y1 + 45));
     box(.5, .02, .4, MAT.black, X((bx1 + bx2) / 2), .91, Z((by1 + by2) / 2));
   },
-  table(x1, y1, x2, y2) {
+  // perSide : chaises sur chaque grand côté ; ends : "both" | "left" | "right" | "none" (chaises en bout)
+  table(x1, y1, x2, y2, perSide = 4, ends = "both") {
     const w = (x2 - x1) * M, d = (y2 - y1) * M, cx = X((x1 + x2) / 2), cz = Z((y1 + y2) / 2);
     box(w, .05, d, MAT.wood, cx, .75, cz);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(.05, .73, .05, MAT.black, cx + sx * (w / 2 - .08), .365, cz + sz * (d / 2 - .08));
-    for (let i = 0; i < 4; i++) for (const sz of [-1, 1]) chair(cx - w / 2 + w * (i + .5) / 4, cz + sz * (d / 2 + .25), sz > 0 ? Math.PI : 0);
-    chair(cx - w / 2 - .3, cz, Math.PI / 2); chair(cx + w / 2 + .3, cz, -Math.PI / 2);
+    for (let i = 0; i < perSide; i++) for (const sz of [-1, 1]) chair(cx - w / 2 + w * (i + .5) / perSide, cz + sz * (d / 2 + .25), sz > 0 ? Math.PI : 0);
+    if (ends === "both" || ends === "left") chair(cx - w / 2 - .3, cz, Math.PI / 2);
+    if (ends === "both" || ends === "right") chair(cx + w / 2 + .3, cz, -Math.PI / 2);
+  },
+  // placards muraux : rectangle au sol, posés de elev à elev + h (coupés à la hauteur des murs de la maquette)
+  wallCabinet(x1, y1, x2, y2, elev = 1.1, h = .7) {
+    const top = Math.min(elev + h, LISTING.wallH - .02), hh = top - elev; if (hh <= .02) return;
+    const w = (x2 - x1) * M, d = (y2 - y1) * M, cx = X((x1 + x2) / 2), cz = Z((y1 + y2) / 2);
+    box(w, hh, d, MAT.larch, cx, elev + hh / 2, cz);
+    const vert = d > w, n = Math.max(1, Math.round((vert ? d : w) / .4));
+    for (let i = 1; i < n; i++) { const f = -.5 + i / n; if (vert) box(w + .006, hh * .96, .006, MAT.darkWood, cx, elev + hh / 2, cz + f * d); else box(.006, hh * .96, d + .006, MAT.darkWood, cx + f * w, elev + hh / 2, cz); }
+  },
+  // évier encastré : cuve inox + mitigeur ; rot = sens de la façade (0 = vers +y)
+  sink(x, y, rot = 0, wm = .8) {
+    const g = new THREE.Group(); g.position.set(X(x), 0, Z(y)); g.rotation.y = -rot * Math.PI / 180; root.add(g);
+    box(wm, .03, .45, MAT.metal, 0, .905, 0, g); box(wm * .42, .02, .36, MAT.black, -wm * .2, .918, 0, g); box(wm * .42, .02, .36, MAT.black, wm * .2, .918, 0, g);
+    const tap = new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, .28, 12), MAT.metal); tap.position.set(0, 1.05, -.2); g.add(tap);
+    const spout = box(.025, .025, .18, MAT.metal, 0, 1.18, -.12, g);
   },
   sofa(x1, y1, x2, y2) {
     const w = (x2 - x1) * M, d = (y2 - y1) * M, cx = X((x1 + x2) / 2), cz = Z((y1 + y2) / 2);
